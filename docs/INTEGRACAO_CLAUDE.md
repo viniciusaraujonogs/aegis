@@ -13,7 +13,7 @@ tags: [aegis, documentacao, v2-2]
 
 | Antes (raiz) | Agora |
 |---|---|
-| `aegis_v2_0.py`, `aegis_voz.py`, `aegis_cli.py`, `aegis_agente1_0.py`, `aegis_acoes1_0.py`, `aegis_memory_clitestes.json` | `legado/` |
+| `aegis_v2_0.py`, `aegis_voz.py`, `aegis_cli.py`, `aegis_agente1_0.py`, `aegis_acoes1_0.py` | `legado/` |
 | `bateria_testes.py`, `teste_chat.py`, `teste_ferramentas.py`, `teste_navegador.py`, `teste_seguranca.py` (usavam a v1.0) | `legado/testes/` |
 | `aegis2-1.html`, `contexto.html`, `documentacao_aegis.html` | `docs/antigas/` |
 | `teste_gpu.py`, `teste_voz.py`, `teste_wake_word.py`, `teste_roteador.py` | `diagnostico/` (rode a partir da raiz) |

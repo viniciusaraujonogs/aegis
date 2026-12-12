@@ -16,8 +16,8 @@ import aegis_informacoes as inf  # noqa: E402
 import aegis_rotinas  # noqa: E402
 
 GEO = {"results": [
-    {"name": "Caucaia do Alto", "admin1": "São Paulo", "latitude": -23.6, "longitude": -47.0},
-    {"name": "Caucaia", "admin1": "Ceará", "latitude": -3.73, "longitude": -38.65}]}
+    {"name": "São José dos Campos", "admin1": "São Paulo", "latitude": -23.2, "longitude": -45.9},
+    {"name": "São José", "admin1": "Santa Catarina", "latitude": -27.6, "longitude": -48.6}]}
 PREV = {"current": {"temperature_2m": 32.9, "apparent_temperature": 37.0, "weather_code": 0},
         "daily": {"temperature_2m_max": [33.0], "temperature_2m_min": [25.0],
                   "precipitation_probability_max": [90]}}
@@ -46,23 +46,23 @@ class Base(unittest.TestCase):
 
 class TestClima(Base):
     def test_escolhe_estado_certo(self):
-        for entrada in ("Caucaia, Ceará", "Caucaia CE", "caucaia - ce"):
-            self.assertEqual(inf.localizar(entrada)[1], "Ceará", entrada)
+        for entrada in ("São José, Santa Catarina", "São José SC", "são josé - sc"):
+            self.assertEqual(inf.localizar(entrada)[1], "Santa Catarina", entrada)
 
     def test_frase(self):
-        f = inf.falar_clima("Caucaia, Ceará")
-        self.assertIn("Em Caucaia, agora faz 33 graus, céu limpo, com sensação de 37", f)
+        f = inf.falar_clima("São José, SC")
+        self.assertIn("Em São José, agora faz 33 graus, céu limpo, com sensação de 37", f)
         self.assertIn("Máxima de 33 e mínima de 25, com 90% de chance de chuva", f)
 
     def test_cache_evita_nova_consulta(self):
-        inf.falar_clima("Caucaia, Ceará")
+        inf.falar_clima("São José, SC")
         n = self.baixar.call_count
-        inf.falar_clima("Caucaia, Ceará")
+        inf.falar_clima("São José, SC")
         self.assertEqual(self.baixar.call_count, n)
 
     def test_sem_internet(self):
         self.baixar.side_effect = OSError("rede")
-        self.assertIn("sem internet", inf.falar_clima("Caucaia"))
+        self.assertIn("sem internet", inf.falar_clima("São José"))
 
     def test_cidade_inexistente(self):
         self.baixar.side_effect = lambda u: b'{"results": []}'
@@ -108,17 +108,17 @@ class TestSugestao(Base):
 
     def test_sem_internet_ainda_sugere(self):
         self.baixar.side_effect = OSError("rede")
-        self.assertTrue(inf.falar_sugestao("Caucaia").startswith("Sugestão: "))
+        self.assertTrue(inf.falar_sugestao("São José").startswith("Sugestão: "))
 
 
 class TestRotina(Base):
     def test_falas_na_ordem(self):
         r = aegis_config.Rotina(id="bv", nome="Boas vindas", frases=["bom dia"], acoes=[
             {"tipo": "falar", "texto": "Boas vindas, senhor."},
-            {"tipo": "clima", "termo": "Caucaia, Ceará"},
+            {"tipo": "clima", "termo": "São José, SC"},
             {"tipo": "noticias"}, {"tipo": "sugestao"}])
         fala = aegis_rotinas.executar(r, log=lambda *_: None, cfg=aegis_config.Config())
-        i = [fala.index(x) for x in ("Boas vindas", "Em Caucaia", "principais notícias", "Sugestão:")]
+        i = [fala.index(x) for x in ("Boas vindas", "Em São José", "principais notícias", "Sugestão:")]
         self.assertEqual(i, sorted(i))
 
     def test_clima_exige_cidade(self):

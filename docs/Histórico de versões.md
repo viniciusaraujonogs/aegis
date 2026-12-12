@@ -23,7 +23,7 @@ Documentação: [[PAINEL_CONFIGURACAO]]
   deles são postas lado a lado na tela (2 = metades, 3 = colunas, 4 = 2×2). Jogos ficam de fora.
   Opção por rotina no Painel (ligada por padrão). Módulo `aegis_janelas.py`.
 - **Novas ações de rotina**: "Falar o clima" (Open-Meteo, cidade escolhida na ação; padrão
-  Caucaia, Ceará), "Falar as notícias (G1)" (manchete mais recente de política, economia, mundo e
+  São Paulo, SP), "Falar as notícias (G1)" (manchete mais recente de política, economia, mundo e
   Ceará) e "Sugestão do momento" (sorteada pela hora e pelo clima, sem repetir as 3 últimas).
   Sem chave de API e sem dependências novas; cache de 10 min. Módulo `aegis_informacoes.py`.
 - Removido o monitor antigo da v3.0, que não era mais usado. 185 testes.

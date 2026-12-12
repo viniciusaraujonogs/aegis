@@ -60,3 +60,7 @@ Testes:
 - [docs/PAINEL_CONFIGURACAO.md](docs/PAINEL_CONFIGURACAO.md): v3.2: Painel de configuração (rotinas, tarefas, ativação, voz, áudio, programas, agente, monitor)
 - [docs/MUSICA_VOZ_AGENTE.md](docs/MUSICA_VOZ_AGENTE.md): v3.1: Spotify, interface compacta, modo mini, voz, agente de computador e dicas J.A.R.V.I.S.
 - [docs/SEGURANCA_DEPENDENCIAS.md](docs/SEGURANCA_DEPENDENCIAS.md): como os pacotes instalados foram verificados
+
+## Licença
+
+MIT. Veja [LICENSE](LICENSE). Os ícones Tabler (`web/vendor/tabler/`) e o Three.js (`web/vendor/`) mantêm as próprias licenças MIT.

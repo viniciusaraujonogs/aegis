@@ -217,7 +217,7 @@ function campoAcao(acao) {
     case "termo":
       return h("input", { value: acao.termo, placeholder: "Numb, Linkin Park", oninput: mudar("termo"), "aria-label": "O que tocar" });
     case "cidade":
-      return h("input", { value: acao.termo, placeholder: "Caucaia, Ceará", maxlength: 120, oninput: mudar("termo"), "aria-label": "Cidade do clima" });
+      return h("input", { value: acao.termo, placeholder: "São Paulo, SP", maxlength: 120, oninput: mudar("termo"), "aria-label": "Cidade do clima" });
     case "texto":
       return h("input", { value: acao.texto, placeholder: "Bom jogo, senhor.", oninput: mudar("texto"), "aria-label": "Frase" });
     case "url":
@@ -320,7 +320,7 @@ function editorRotina(r, rotinas) {
       h("div", { class: "linha", style: "margin-top:10px" }, adicionarSel,
         botao("Adicionar ação", () => {
           const tipo = adicionarSel.value;
-          r.acoes.push({ tipo, alvo: "", termo: tipo === "clima" ? "Caucaia, Ceará" : "", valor: 50, texto: "", url: "", segundos: 1 });
+          r.acoes.push({ tipo, alvo: "", termo: tipo === "clima" ? "São Paulo, SP" : "", valor: 50, texto: "", url: "", segundos: 1 });
           redesenhar();
         }, { ic: "plus" }))));
 }

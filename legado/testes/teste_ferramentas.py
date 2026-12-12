@@ -34,7 +34,7 @@ FERRAMENTAS = [
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "cidade": {"type": "string", "description": "O nome da cidade (ex: São Paulo, Caucaia)"}
+                    "cidade": {"type": "string", "description": "O nome da cidade (ex: São Paulo, Recife)"}
                 },
                 "required": ["cidade"]
             }
@@ -56,13 +56,13 @@ SISTEMA = (
 # 3. Lista de 10 pedidos para testar (a nossa bateria de testes)
 TESTES = [
     "Abre o chrome para mim",
-    "Qual a previsão do tempo para Caucaia hoje?",
+    "Qual a previsão do tempo para Recife hoje?",
     "Queria jogar, abre o valorant",
     "Como está o clima em São Paulo?",
     "Abre o VS Code que preciso codar",
     "Me diz o clima no Rio de Janeiro",
     "Tô precisando dar uma olhada no código, abre o vscode aí",
-    "Vai chover em Caucaia?",
+    "Vai chover em Recife?",
     "Quem é você?", # Teste sem ferramenta (a IA deve responder normal)
     "Abre o WhatsApp"
 ]

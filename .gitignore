@@ -7,3 +7,5 @@ resposta_gui.mp3
 .env
 modelos/
 config/
+# memórias de conversa ficam só no PC
+aegis_memory*.json

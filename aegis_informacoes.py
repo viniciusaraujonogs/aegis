@@ -77,7 +77,7 @@ def _em_cache(chave, gerar):
 
 # ------------------------------------------------------------------ clima
 def localizar(cidade):
-    """'Caucaia, Ceará' ou 'Caucaia CE' -> (nome, estado, lat, lon). Levanta ValueError se não achar."""
+    """'São José, Santa Catarina' ou 'São José SC' -> (nome, estado, lat, lon). Levanta ValueError se não achar."""
     partes = [p.strip() for p in cidade.replace(" - ", ",").split(",") if p.strip()]
     if not partes:
         raise ValueError("cidade vazia")
