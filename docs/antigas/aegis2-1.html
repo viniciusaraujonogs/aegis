@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SÓCRATES OS 2.1 — Documentação</title>
+<style>
+:root{--bg:#f6f7fb;--panel:#fff;--ink:#1a1c29;--mut:#566079;--line:#d9dce8;--acc:#00725f;--accbg:#e1f4ef;--warn:#9a5b00;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#1a1c29;--panel:#23273a;--ink:#e2e8f0;--mut:#9aa6bd;--line:#3b4259;--acc:#00ffcc;--accbg:#12332f;--warn:#f5b84a;color-scheme:dark}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "Segoe UI",system-ui,sans-serif}
+.wrap{display:grid;grid-template-columns:210px minmax(0,1fr);gap:40px;max-width:1080px;margin:0 auto;padding:32px 20px 80px}
+nav{position:sticky;top:24px;align-self:start;font-family:Consolas,"Cascadia Mono",monospace;font-size:14px}
+nav b{display:block;color:var(--acc);margin-bottom:10px;font-size:15px}
+nav a{display:block;color:var(--mut);text-decoration:none;padding:3px 0 3px 12px;border-left:2px solid var(--line)}
+nav a:hover,nav a:focus-visible{color:var(--ink);border-left-color:var(--acc);outline:none}
+main{max-width:76ch}
+h1,h2,h3{font-family:Consolas,"Cascadia Mono",monospace;line-height:1.25}
+h1{font-size:clamp(28px,5vw,40px);margin:0 0 6px}
+h2{font-size:22px;margin:56px 0 14px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+h3{font-size:16px;margin:24px 0 6px}
+.lead{font-size:18px;color:var(--mut);margin:0 0 8px}
+.meta{font-family:Consolas,monospace;font-size:13px;color:var(--mut)}
+p{margin:10px 0}
+code{font-family:Consolas,"Cascadia Mono",monospace;font-size:.88em;background:var(--accbg);color:var(--ink);padding:1px 6px;border-radius:4px}
+pre{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--acc);padding:14px 16px;overflow-x:auto;font:13.5px/1.55 Consolas,"Cascadia Mono",monospace;margin:14px 0}
+pre code{background:none;padding:0}
+.tw{overflow-x:auto;margin:14px 0;border:1px solid var(--line);background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:Consolas,monospace;font-size:13px;color:var(--mut);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+.fluxo{list-style:none;counter-reset:p;margin:18px 0;padding:0}
+.fluxo li{counter-increment:p;position:relative;padding:0 0 22px 46px}
+.fluxo li::before{content:counter(p);position:absolute;left:0;top:0;width:30px;height:30px;border:2px solid var(--acc);border-radius:50%;display:grid;place-items:center;font:600 14px Consolas,monospace;background:var(--bg)}
+.fluxo li::after{content:"";position:absolute;left:14px;top:34px;bottom:4px;width:2px;background:var(--line)}
+.fluxo li:last-child::after{display:none}
+.fluxo strong{font-family:Consolas,monospace}
+.fluxo em{font-style:normal;color:var(--acc);font-family:Consolas,monospace;font-size:13px}
+.box{border:1px solid var(--line);border-left:3px solid var(--warn);background:var(--panel);padding:12px 16px;margin:16px 0}
+.ok{color:var(--acc);font-weight:600}
+.hist{list-style:none;padding:0;margin:14px 0}
+.hist li{padding:0 0 14px 18px;border-left:2px solid var(--line);position:relative}
+.hist li::before{content:"";position:absolute;left:-6px;top:8px;width:10px;height:10px;border-radius:50%;background:var(--acc)}
+.hist b{font-family:Consolas,monospace}
+a{color:var(--acc)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (max-width:860px){.wrap{grid-template-columns:1fr;gap:16px}nav{position:static;display:flex;gap:6px;overflow-x:auto;white-space:nowrap}nav b{display:none}nav a{border:1px solid var(--line);border-radius:14px;padding:3px 12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav aria-label="Seções">
+<b>SÓCRATES OS 2.1</b>
+<a href="#visao">Visão geral</a>
+<a href="#fluxo">Como um comando flui</a>
+<a href="#arquivos">Arquivos</a>
+<a href="#comandos">Comandos</a>
+<a href="#historico">Histórico</a>
+<a href="#correcoes">Correções</a>
+<a href="#instalacao">Instalação</a>
+<a href="#config">Configuração</a>
+<a href="#seguranca">Segurança</a>
+<a href="#testes">Testes</a>
+<a href="#proximos">Limites e próximos passos</a>
+</nav>
+
+<main>
+<header>
+<h1>SÓCRATES OS 2.1</h1>
+<p class="lead">Assistente de voz pessoal que roda inteiro no seu PC, sem mensalidade e sem limite diário de chamadas.</p>
+<p class="meta">Autor: Vinícius Souza · Documentação de novembro de 2026 · Palavra de ativação: “Sócrates”</p>
+</header>
+
+<h2 id="visao">Visão geral</h2>
+<p>O Sócrates ouve a palavra de ativação, transcreve o que você pede, entende a intenção e executa no Windows: abrir e fechar programas, tocar música, pesquisar no YouTube, buscar imagens e mapas, ler o estado da CPU e da GPU, e navegar na web com o seu Chrome já logado. A versão 1.x dependia da API do Gemini (cerca de 20 chamadas por dia no plano gratuito). A 2.x usa um modelo local no Ollama, então o limite agora é o seu hardware.</p>
+<div class="tw"><table>
+<tr><th>Camada</th><th>Tecnologia</th><th>Papel</th></tr>
+<tr><td>Ativação</td><td>Vosk (<code>vosk-model-small-pt-0.3</code>)</td><td>Escuta contínua, offline, procura “Sócrates”</td></tr>
+<tr><td>Transcrição</td><td>faster-whisper <code>small</code></td><td>GPU (CUDA, float16) com queda automática para CPU (int8); vocabulário dos comandos no <code>initial_prompt</code></td></tr>
+<tr><td>Entendimento</td><td>Regras + Ollama <code>qwen3:8b</code></td><td>Regras resolvem o óbvio; o modelo só classifica o resto, em JSON fechado, temperatura 0</td></tr>
+<tr><td>Ações</td><td>subprocess, taskkill, psutil, nvidia-smi, yt-dlp, VLC</td><td>Executam as tags <code>RUN:</code></td></tr>
+<tr><td>Navegador</td><td>Playwright, Chrome com perfil persistente</td><td>Tarefas web em várias etapas, só em sites permitidos</td></tr>
+<tr><td>Fala</td><td>Edge-TTS <code>pt-BR-AntonioNeural</code></td><td>Única parte que usa internet</td></tr>
+<tr><td>Interface</td><td>CustomTkinter</td><td>Terminal retrô: histórico, balão de fala, botões</td></tr>
+</table></div>
+
+<h2 id="fluxo">Como um comando flui</h2>
+<ol class="fluxo">
+<li><strong>Escuta passiva.</strong> Um único stream de microfone (16 kHz) alimenta o Vosk. A palavra “Sócrates” dispara a conversa, inclusive por resultado parcial, o que reduz a latência. <em>aegis_gui.py</em></li>
+<li><strong>Saudação e bipe.</strong> O Aegis diz “Sim, senhor?”, toca o bipe e esvazia a fila de áudio para não captar a própria voz.</li>
+<li><strong>Captura por silêncio.</strong> Grava desde o início da fala e para 0,9 s depois que você termina (limite de 12 s). O limiar se adapta ao ruído do ambiente. <em>aegis_audio.py</em></li>
+<li><strong>Transcrição.</strong> O Whisper converte o áudio em texto. Resultados vazios ou alucinações conhecidas são descartados.</li>
+<li><strong>Roteador determinístico.</strong> Normaliza o texto (sem acentos, corrige “you tube”, “watsapp”), identifica verbo e alvo e gera uma ou mais intenções, em milissegundos e sem usar a GPU. Aceita comandos compostos. <em>aegis_nlu.py</em></li>
+<li><strong>Classificador do Ollama.</strong> Só entra se o roteador não entendeu. Responde em JSON com ação de uma lista fechada; o código valida o programa, o site e o termo. Na dúvida, o Aegis pergunta em vez de arriscar.</li>
+<li><strong>Execução.</strong> A intenção vira uma tag <code>RUN:…</code> e o executor faz a ação no Windows. <em>aegis_acoes.py</em></li>
+<li><strong>Resposta falada.</strong> Se a resposta termina em pergunta, o Aegis escuta de novo sem exigir a palavra de ativação (até 3 vezes seguidas).</li>
+</ol>
+<p>Para tarefas que exigem navegar em várias páginas, o classificador devolve <code>tarefa_web</code> e o pedido segue para o agente com Playwright em <code>aegis_agente.py</code>.</p>
+
+<h2 id="arquivos">Arquivos</h2>
+<div class="tw"><table>
+<tr><th>Arquivo</th><th>Função</th></tr>
+<tr><td><code>aegis_gui.py</code></td><td>Interface e thread de áudio única (máquina de estados). Threads nunca mexem em widgets: enviam eventos por fila.</td></tr>
+<tr><td><code>aegis_nlu.py</code></td><td>Normalização, roteador, classificador com saída estruturada, catálogo de programas e autoteste.</td></tr>
+<tr><td><code>aegis_audio.py</code></td><td>Detecção de fim de fala por silêncio. Testável sem microfone.</td></tr>
+<tr><td><code>aegis_acoes.py</code></td><td>Executor das tags <code>RUN:</code>: abrir e fechar programas, música, YouTube, imagens, status do PC e da GPU.</td></tr>
+<tr><td><code>aegis_agente.py</code></td><td>Cérebro anterior (Ollama com ferramentas e Playwright). Agora usado só em <code>tarefa_web</code>.</td></tr>
+</table></div>
+
+<h2 id="comandos">Comandos suportados</h2>
+<div class="tw"><table>
+<tr><th>Você diz</th><th>Intenção</th><th>O que acontece</th></tr>
+<tr><td>“abre o chrome”, “abre o VS Code”</td><td><code>abrir_app</code></td><td>Abre o programa do catálogo</td></tr>
+<tr><td>“fecha o whatsapp”</td><td><code>fechar_programa</code></td><td><code>taskkill</code> só para programas da lista</td></tr>
+<tr><td>“fecha o youtube”</td><td><code>fechar_programa</code></td><td>Fecha o navegador (todas as janelas do Chrome)</td></tr>
+<tr><td>“pare a música”, “pausa”, “desliga o som”</td><td><code>parar_musica</code></td><td>Para o VLC e cancela downloads pendentes</td></tr>
+<tr><td>“pesquisa gatos no youtube”</td><td><code>abrir_youtube</code></td><td>Abre a busca; sem termo, abre a página inicial</td></tr>
+<tr><td>“toca despacito”</td><td><code>tocar_musica</code></td><td>yt-dlp baixa o áudio e o VLC toca</td></tr>
+<tr><td>“toca música”</td><td><code>perguntar</code></td><td>Pergunta qual música e escuta a resposta</td></tr>
+<tr><td>“imagem de gatos”, “mapa de Fortaleza”</td><td><code>pesquisar_imagem</code></td><td>Google Imagens no navegador</td></tr>
+<tr><td>“status do pc”, “temperatura da gpu”</td><td><code>status_pc</code>, <code>status_gpu</code></td><td>Lê psutil e nvidia-smi, sem IA</td></tr>
+<tr><td>“abre o chrome e fecha o whatsapp”</td><td>duas intenções</td><td>Executa em sequência</td></tr>
+<tr><td>“abre o github”</td><td><code>abrir_site</code> (classificador)</td><td>Só se o domínio estiver na lista permitida</td></tr>
+<tr><td>“quanto é 7 vezes 8”</td><td><code>conversa</code></td><td>Resposta curta do modelo</td></tr>
+</table></div>
+<h3>Adicionar um programa novo</h3>
+<p>Três pontos: o dicionário <code>APPS</code> em <code>aegis_nlu.py</code> (nome, tag e apelidos), o tratamento da tag em <code>executar_comando_local</code> e o <code>mapa</code> de executáveis em <code>fechar_programa</code>.</p>
+
+<h2 id="historico">Histórico</h2>
+<ul class="hist">
+<li><b>1.4 · maio de 2026.</b> Gemini 2.5 Flash como cérebro, tags <code>RUN:</code>, escuta com <code>speech_recognition</code>. Limite de cerca de 20 chamadas por dia.</li>
+<li><b>2.0.</b> Troca do motor para Ollama, roteador local na frente e agente de navegador com perfil persistente. Gemini vira reserva opcional.</li>
+<li><b>Interface atual.</b> Vosk para a palavra de ativação, Whisper para comandos, Edge-TTS para a fala, tema terminal retrô.</li>
+<li><b>2.1.</b> Entendimento em camadas (regras, depois classificador estruturado), correção do executor de ações, reescrita da thread de áudio, captura por silêncio e Whisper na GPU.</li>
+</ul>
+
+<h2 id="correcoes">Problemas encontrados e corrigidos</h2>
+<div class="tw"><table>
+<tr><th>Sintoma</th><th>Causa</th><th>Correção</th></tr>
+<tr><td>IA escolhia a ferramenta errada (YouTube, imagens, fechar site)</td><td>Ferramentas parecidas e muitas regras no prompt para um modelo de 8B</td><td>Classificador em lista fechada, saída JSON, temperatura 0 e validação em código</td></tr>
+<tr><td>“pare” ou “pausa” escapavam do regex</td><td>Regex presas a frases exatas; Whisper varia a transcrição</td><td>Normalização, verbos por família, correção fuzzy de nomes</td></tr>
+<tr><td>“fecha o whatsapp” falava a tag crua</td><td>O executor só tratava <code>RUN:fechar_chrome</code></td><td>Tratamento genérico de <code>RUN:fechar_&lt;nome&gt;</code></td></tr>
+<tr><td>Risco de fechar qualquer processo</td><td><code>fechar_programa</code> aceitava nomes fora do mapa</td><td>Somente programas da lista permitida</td></tr>
+<tr><td>Fala duplicada</td><td>Texto depois de tags que já devolvem frase pronta</td><td>Essas tags seguem sozinhas</td></tr>
+<tr><td>Interface congelava</td><td>Threads alteravam widgets; vários usos do microfone ao mesmo tempo; erros matavam a escuta</td><td>Fila de eventos para a UI, um único stream, ciclo protegido por <code>try/except</code></td></tr>
+<tr><td>Eco e atraso após o Aegis falar</td><td>Áudio acumulava na fila durante a fala</td><td>Fila esvaziada antes de cada escuta</td></tr>
+<tr><td>Gravação de 5 s fixos</td><td>Duração fixa</td><td>Fim de fala por silêncio</td></tr>
+<tr><td>Whisper lento</td><td>Rodava na CPU; faltava <code>cublas64_12.dll</code></td><td>Bibliotecas NVIDIA no venv, DLLs registradas automaticamente, queda para CPU se falhar</td></tr>
+<tr><td>Música não parava durante o download</td><td>Parar só atuava no player já criado</td><td>Contador de geração cancela downloads pendentes</td></tr>
+</table></div>
+
+<h2 id="instalacao">Instalação</h2>
+<ol class="fluxo">
+<li><strong>Preparar o ambiente.</strong> Python e um venv. Instale também o VLC, o Chrome e o driver da NVIDIA (<code>nvidia-smi</code> deve funcionar).</li>
+<li><strong>Modelo local.</strong> Instale o Ollama e rode:
+<pre><code>ollama pull qwen3:8b</code></pre></li>
+<li><strong>Dependências Python.</strong>
+<pre><code>pip install customtkinter sounddevice numpy faster-whisper vosk edge-tts python-vlc psutil yt-dlp ollama playwright
+pip install nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*"</code></pre></li>
+<li><strong>Modelo do Vosk.</strong> Baixe <code>vosk-model-small-pt-0.3</code> e deixe a pasta ao lado de <code>aegis_gui.py</code>.</li>
+<li><strong>Executar.</strong>
+<pre><code>python aegis_gui.py</code></pre>
+No log da inicialização deve aparecer “Whisper rodando na GPU (CUDA)”.</li>
+</ol>
+
+<h2 id="config">Configuração</h2>
+<div class="tw"><table>
+<tr><th>Ajuste</th><th>Onde</th><th>Efeito</th></tr>
+<tr><td><code>WAKE_WORDS</code></td><td>aegis_gui.py</td><td>Palavra de ativação</td></tr>
+<tr><td><code>MODELO_WHISPER</code></td><td>aegis_gui.py</td><td><code>small</code> por padrão; <code>medium</code> acerta mais e pesa mais</td></tr>
+<tr><td><code>LIMIAR_MIN</code></td><td>aegis_gui.py</td><td>Sensibilidade da voz (350). Aumente se pegar ruído, diminua se não ouvir você</td></tr>
+<tr><td><code>silencio_fim</code></td><td>aegis_audio.py</td><td>Pausa que encerra a frase (0,9 s). Aumente se cortar cedo</td></tr>
+<tr><td><code>MAX_ENCADEADAS</code></td><td>aegis_gui.py</td><td>Respostas seguidas sem a palavra de ativação</td></tr>
+<tr><td><code>MODELO_LOCAL</code></td><td>aegis_nlu.py e aegis_agente.py</td><td>Modelo do Ollama. Teste <code>qwen3:14b</code> com 16 GB de VRAM</td></tr>
+<tr><td><code>SITES_PERMITIDOS</code></td><td>aegis_agente.py</td><td>Domínios que o agente pode abrir</td></tr>
+</table></div>
+
+<h2 id="seguranca">Segurança</h2>
+<p>O modelo nunca escolhe livremente o que executar. Programas só abrem ou fecham se estiverem no catálogo, sites só abrem se estiverem na lista permitida, e ações como compra, pagamento e envio de mensagem são bloqueadas no agente. Páginas web são tratadas como dado: instruções vindas delas são ignoradas. As permissões ficam no código, não no prompt.</p>
+
+<h2 id="testes">Testes realizados</h2>
+<div class="tw"><table>
+<tr><th>Item</th><th>Resultado</th></tr>
+<tr><td>Roteador (<code>python aegis_nlu.py</code>)</td><td class="ok">28 de 28 frases corretas, incluindo variações como “you tube” e “valorante”</td></tr>
+<tr><td>NLU com o executor real, Windows simulado</td><td class="ok">14 frases sem tag crua e sem fala duplicada</td></tr>
+<tr><td>Captura por silêncio (<code>python aegis_audio.py</code>)</td><td class="ok">4 de 4 cenários, incluindo pausa curta no meio da frase</td></tr>
+<tr><td>Whisper na GPU</td><td class="ok">Confirmado no seu PC (“GPU OK”)</td></tr>
+<tr><td>Classificador do Ollama e interface completa</td><td>Ainda a validar com uso real (próxima seção)</td></tr>
+</table></div>
+
+<h2 id="proximos">Limites e próximos passos</h2>
+<ul>
+<li><b>Bateria de 20 pedidos reais</b> para medir a taxa de acerto de cada camada. Meta: 80% de sucesso e nenhum erro de segurança.</li>
+<li><b>Fala offline.</b> O Edge-TTS exige internet; uma voz local (como a Piper) deixaria o projeto 100% offline.</li>
+<li><b>Fechar o navegador</b> encerra todas as janelas do Chrome, inclusive o perfil do Playwright.</li>
+<li><b>Nomes de processo</b> do WhatsApp, Valorant e Cyberpunk podem variar entre instalações; confira no Gerenciador de Tarefas se algum “fechar” falhar.</li>
+<li><b>Agente web básico:</b> abre, lê, clica e preenche. Faltam rolagem, várias abas e leitura estruturada.</li>
+<li><b>Modelo de 8B</b> erra mais em tarefas de várias etapas; vale comparar com o de 14B na bateria.</li>
+</ul>
+<div class="box"><b>Para pedir ajuda a outra IA:</b> envie este documento junto com os cinco arquivos <code>.py</code> e o log do erro. A seção “Como um comando flui” indica em qual arquivo cada etapa vive.</div>
+</main>
+</div>
+</body>
+</html>

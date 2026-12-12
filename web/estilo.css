@@ -1,0 +1,112 @@
+/* AEGIS OS — tema HUD compacto (v3.1) */
+:root {
+  --fundo: #05070d;
+  --painel: rgba(12, 20, 32, 0.7);
+  --linha: rgba(0, 255, 204, 0.16);
+  --linha-forte: rgba(0, 255, 204, 0.45);
+  --texto: #dbe7f3;
+  --suave: #7f93ab;
+  --ciano: #00ffcc;
+  --azul: #38bdf8;
+  --ambar: #fbbf24;
+  --vermelho: #ff3366;
+  --verde: #34d399;
+  --cor-estado: var(--ciano);
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+body[data-estado="iniciando"] { --cor-estado: #64748b; }
+body[data-estado="dormindo"]  { --cor-estado: var(--ciano); }
+body[data-estado="ouvindo"]   { --cor-estado: var(--vermelho); }
+body[data-estado="pensando"]  { --cor-estado: var(--ambar); }
+body[data-estado="falando"]   { --cor-estado: var(--azul); }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: radial-gradient(ellipse at 50% 30%, #0b1a2a 0%, var(--fundo) 65%);
+  color: var(--texto);
+  font: 13px/1.45 var(--sans);
+  display: grid;
+  grid-template-rows: auto minmax(220px, 1.1fr) minmax(160px, 1fr);
+  overflow: hidden;
+  user-select: none;
+}
+
+/* ---------- topo ---------- */
+.topo { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--linha); }
+.marca-sigla { font: 700 17px/1 var(--mono); letter-spacing: .3em; color: var(--ciano); text-shadow: 0 0 14px rgba(0,255,204,.45); }
+.chip { padding: 2px 9px; border: 1px solid var(--linha); border-radius: 999px; font: 11px/1.5 var(--mono); color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ponto { width: 8px; height: 8px; border-radius: 50%; background: var(--verde); box-shadow: 0 0 8px var(--verde); flex: none; }
+.ponto.off { background: var(--vermelho); box-shadow: 0 0 8px var(--vermelho); }
+.acoes { margin-left: auto; display: flex; gap: 6px; }
+.icone {
+  width: 32px; height: 32px; display: grid; place-items: center; cursor: pointer;
+  border-radius: 8px; border: 1px solid var(--linha); background: rgba(12,20,32,.9); color: var(--texto);
+  transition: background .2s, border-color .2s;
+}
+.icone:hover { border-color: var(--linha-forte); background: rgba(0,255,204,.08); }
+.icone:focus-visible { outline: 2px solid var(--ciano); outline-offset: 2px; }
+.icone svg { width: 17px; height: 17px; fill: currentColor; }
+#btn-ouvir { color: var(--ciano); }
+.icone.perigo { color: #fff; background: var(--vermelho); border-color: var(--vermelho); animation: pulsar 1.2s ease-in-out infinite; }
+body[data-agente="1"][data-modo="mini"] .orbe-area { box-shadow: 0 0 0 2px var(--vermelho), 0 0 18px var(--vermelho); }
+@keyframes pulsar { 50% { opacity: .65; } }
+body[data-estado="ouvindo"] #btn-ouvir { color: #fff; background: var(--vermelho); border-color: var(--vermelho); }
+
+/* ---------- orbe ---------- */
+.orbe-area { position: relative; min-height: 0; }
+#orbe { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.orbe-reserva { display: none; }
+body.sem-webgl .orbe-reserva {
+  display: block; position: absolute; left: 50%; top: 50%; width: 46%; aspect-ratio: 1;
+  transform: translate(-50%, -50%); border-radius: 50%;
+  border: 2px solid var(--cor-estado); box-shadow: 0 0 50px var(--cor-estado), inset 0 0 50px var(--cor-estado);
+}
+.estado {
+  position: absolute; left: 0; right: 0; bottom: 6px; margin: 0; text-align: center;
+  font: 600 11px/1 var(--mono); letter-spacing: .3em; text-transform: uppercase;
+  color: var(--cor-estado); text-shadow: 0 0 12px var(--cor-estado); transition: color .4s;
+}
+
+/* ---------- comandos ---------- */
+.painel {
+  margin: 0 14px 14px; padding: 12px 12px 8px; min-height: 0;
+  background: var(--painel); border: 1px solid var(--linha); border-radius: 12px;
+  display: flex; flex-direction: column;
+}
+.painel h2 { margin: 0 0 8px; font: 600 10px/1 var(--mono); letter-spacing: .24em; text-transform: uppercase; color: var(--ciano); }
+.comandos { list-style: none; margin: 0; padding: 0 4px 0 0; overflow-y: auto; overflow-x: hidden; flex: 1; min-height: 0; }
+.comandos li { padding: 7px 0 7px 10px; border-left: 2px solid var(--linha); margin-bottom: 4px; overflow-wrap: anywhere; animation: entrar .3s ease; }
+.comandos li.vazio { color: var(--suave); border-color: transparent; }
+.comandos .pedido { color: var(--texto); font-weight: 600; }
+.comandos .pedido time { font: 400 10px var(--mono); color: var(--suave); margin-right: 6px; }
+.comandos .ferramenta { display: inline-block; margin: 4px 4px 0 0; padding: 1px 7px; border-radius: 5px; font: 11px/1.5 var(--mono); color: var(--ambar); background: rgba(251,191,36,.08); }
+.comandos .resposta { display: block; margin-top: 4px; color: #b9fff0; }
+.comandos .erro { display: block; margin-top: 4px; color: #ff8da6; }
+.comandos li.ativo { border-color: var(--cor-estado); }
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-thumb { background: var(--linha); border-radius: 3px; }
+@keyframes entrar { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ---------- modo mini: só o orbe (janela pequena, sem borda, no topo da tela) ---------- */
+body[data-modo="mini"] {
+  background: transparent;
+  grid-template-rows: 1fr;
+}
+body[data-modo="mini"] .topo,
+body[data-modo="mini"] .painel { display: none; }
+body[data-modo="mini"] .orbe-area {
+  margin: 4px; border-radius: 50%;
+  background: radial-gradient(circle, #0b1a2a 0%, var(--fundo) 70%);
+  box-shadow: 0 0 0 1px var(--linha), 0 0 18px rgba(0,0,0,.6);
+  cursor: grab;
+}
+body[data-modo="mini"] .estado { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

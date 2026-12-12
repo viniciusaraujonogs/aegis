@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AEGIS OS</title>
+  <link rel="stylesheet" href="/static/estilo.css">
+  <script type="importmap">
+    { "imports": { "three": "/static/vendor/three.module.js" } }
+  </script>
+</head>
+<body data-estado="iniciando" data-modo="normal">
+  <header class="topo pywebview-drag-region">
+    <div class="marca"><span class="marca-sigla">AEGIS</span></div>
+    <span id="motor" class="chip" title="Cérebro em uso">—</span>
+    <span id="conexao" class="ponto off" title="Conexão com o núcleo"></span>
+    <div class="acoes">
+      <button id="btn-parar" class="icone perigo" hidden title="Parar o agente de computador (ou segure ESC)" aria-label="Parar agente">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v10H7z"/></svg>
+      </button>
+      <button id="btn-ouvir" class="icone" title="Ouvir agora (Ctrl+Espaço)" aria-label="Ouvir agora">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12h-2Z"/></svg>
+      </button>
+      <button id="btn-painel" class="icone" title="Painel de configuração" aria-label="Painel de configuração">
+        <svg viewBox="0 0 24 24" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round"><use href="/static/vendor/tabler/icones.svg#ti-settings"/></svg>
+      </button>
+      <button id="btn-mini" class="icone" title="Modo mini: só o orbe no topo da tela" aria-label="Modo mini">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v2H4zm4 5h8a3 3 0 0 1 0 6H8a3 3 0 0 1 0-6Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="orbe-area" title="">
+    <canvas id="orbe" aria-hidden="true"></canvas>
+    <div class="orbe-reserva" aria-hidden="true"></div>
+    <p id="estado" class="estado" role="status">Inicializando</p>
+  </main>
+
+  <section class="painel" aria-label="Comandos executados">
+    <h2>Comandos executados</h2>
+    <ol id="comandos" class="comandos">
+      <li class="vazio">Diga “Sócrates” para começar.</li>
+    </ol>
+  </section>
+
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>

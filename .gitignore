@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+aegis_chrome_profile/
+vosk-model-*/
+musica_aegis.*
+resposta_gui.mp3
+.env
+modelos/
+config/

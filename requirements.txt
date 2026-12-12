@@ -1,0 +1,24 @@
+# Versões fixadas e verificadas em 11/12/2026 (ver docs/SEGURANCA_DEPENDENCIAS.md)
+
+# --- Cérebro ---
+anthropic==2.17.0       # Claude (motor principal)
+ollama>=0.4.0           # modelo local (reserva / modo offline)
+
+# --- Voz ---
+faster-whisper>=1.0.0
+vosk>=0.3.45
+sounddevice>=0.4.6
+numpy>=1.24
+edge-tts>=6.1.0
+python-vlc>=3.0.0
+
+# --- Interfaces ---
+customtkinter>=5.2.0    # interface clássica (aegis_gui.py)
+fastapi==0.165.1        # interface web (aegis_web.py)
+uvicorn==0.55.0
+pywebview==6.2.1        # janela nativa (usa o WebView2 do Windows)
+
+# --- Ações ---
+playwright>=1.48.0
+psutil>=5.9.0
+yt-dlp>=2024.10.0

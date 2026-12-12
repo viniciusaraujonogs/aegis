@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AEGIS · Painel</title>
+  <link rel="stylesheet" href="/static/painel.css">
+</head>
+<body>
+  <nav class="menu" aria-label="Seções do painel">
+    <div class="marca" aria-hidden="true">AE</div>
+    <button class="item" data-secao="inicio" title="Início" aria-label="Início"><svg><use href="/static/vendor/tabler/icones.svg#ti-home"/></svg></button>
+    <button class="item" data-secao="rotinas" title="Rotinas" aria-label="Rotinas"><svg><use href="/static/vendor/tabler/icones.svg#ti-stack-2"/></svg></button>
+    <button class="item" data-secao="tarefas" title="Tarefas agendadas" aria-label="Tarefas agendadas"><svg><use href="/static/vendor/tabler/icones.svg#ti-clock"/></svg></button>
+    <button class="item" data-secao="ativacao" title="Palavras de ativação" aria-label="Palavras de ativação"><svg><use href="/static/vendor/tabler/icones.svg#ti-microphone"/></svg></button>
+    <button class="item" data-secao="voz" title="Voz" aria-label="Voz"><svg><use href="/static/vendor/tabler/icones.svg#ti-wave-sine"/></svg></button>
+    <button class="item" data-secao="programas" title="Programas" aria-label="Programas"><svg><use href="/static/vendor/tabler/icones.svg#ti-apps"/></svg></button>
+    <button class="item" data-secao="agente" title="Agente e segurança" aria-label="Agente e segurança"><svg><use href="/static/vendor/tabler/icones.svg#ti-shield"/></svg></button>
+    <span class="ponto off" id="conexao" title="Conexão com o AEGIS"></span>
+  </nav>
+
+  <main class="conteudo">
+    <header class="cabecalho">
+      <div>
+        <h1 id="titulo">Início</h1>
+        <p id="subtitulo" class="suave"></p>
+      </div>
+      <div class="cabecalho-acoes">
+        <span id="situacao" class="situacao" role="status" aria-live="polite"></span>
+        <button id="btn-salvar" class="botao primario" hidden>
+          <svg><use href="/static/vendor/tabler/icones.svg#ti-check"/></svg>Salvar
+        </button>
+      </div>
+    </header>
+    <div id="erros" class="erros" role="alert" hidden></div>
+    <section id="corpo" class="corpo"></section>
+  </main>
+
+  <script type="module" src="/static/painel.js"></script>
+</body>
+</html>
