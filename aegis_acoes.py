@@ -106,6 +106,10 @@ def tocar_musica(termo, log=print):
         return "Qual música o senhor quer ouvir?"
     if aegis_spotify.configurado():
         try:
+            if aegis_spotify.eh_curtidas(termo):
+                aleatorio = aegis_spotify.pede_aleatorio(termo)
+                log(f"MÍDIA: Spotify -> Curtidas{' (aleatório)' if aleatorio else ''}")
+                return aegis_spotify.tocar_curtidas(aleatorio)
             log(f"MÍDIA: Spotify -> '{termo}'")
             return aegis_spotify.tocar(termo)
         except Exception as e:
@@ -244,6 +248,8 @@ def tocar_musica_background(termo_busca, log):
             # Inicia a nova música
             _vlc_player = vlc.MediaPlayer(arquivo)
             _vlc_player.play()
+            import aegis_dispositivos  # alto-falante escolhido no Painel
+            aegis_dispositivos.aplicar_saida(_vlc_player, aegis_dispositivos.saida_escolhida())
             
     except Exception as e:
         log(f"Erro no streaming: {e}")

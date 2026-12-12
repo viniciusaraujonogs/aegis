@@ -290,3 +290,114 @@ class TestSchemaClaude(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestClientIdSpotify(unittest.TestCase):
+    def test_le_variavel_de_usuario_quando_falta_no_processo(self):
+        import aegis_spotify
+        with mock.patch.dict(os.environ, {"AEGIS_SPOTIFY_CLIENT_ID": ""}), \
+             mock.patch("winreg.QueryValueEx", return_value=("abc123", 1)), \
+             mock.patch("winreg.OpenKey", mock.mock_open()):
+            self.assertEqual(aegis_spotify._variavel_usuario("AEGIS_SPOTIFY_CLIENT_ID"), "abc123")
+
+    def test_processo_tem_prioridade(self):
+        import aegis_spotify
+        with mock.patch.dict(os.environ, {"AEGIS_SPOTIFY_CLIENT_ID": "do-processo"}):
+            self.assertEqual(aegis_spotify._variavel_usuario("AEGIS_SPOTIFY_CLIENT_ID"), "do-processo")
+
+
+class TestCurtidasSpotify(unittest.TestCase):
+    def setUp(self):
+        import aegis_spotify
+        self.s = aegis_spotify
+        self.tok = {"scope": "user-read-playback-state user-modify-playback-state user-library-read",
+                    "refresh_token": "x", "access_token": "y", "expira_em": 9e12}
+
+    def test_reconhece_pedidos(self):
+        for f in ("minhas curtidas", "músicas que eu curti", "minhas favoritas", "Liked Songs"):
+            self.assertTrue(self.s.eh_curtidas(f), f)
+        for f in ("numb do linkin park", "evidências", "curtindo a vida"):
+            self.assertFalse(self.s.eh_curtidas(f), f)
+        self.assertTrue(self.s.pede_aleatorio("minhas curtidas no aleatório"))
+        self.assertTrue(self.s.pede_aleatorio("curtidas embaralhadas"))
+        self.assertFalse(self.s.pede_aleatorio("minhas curtidas"))
+
+    def test_sem_permissao_pede_novo_login(self):
+        sem = dict(self.tok, scope="user-read-playback-state user-modify-playback-state")
+        with mock.patch.object(self.s, "_ler_token", return_value=sem), mock.patch.object(self.s, "_api") as api:
+            with self.assertRaises(self.s.ErroSpotify) as ctx:
+                self.s.tocar_curtidas()
+        api.assert_not_called()
+        self.assertIn("login", str(ctx.exception))
+
+    def _paginas(self, total):
+        def api(metodo, caminho, corpo=None, consulta=None):
+            if caminho == "/me/tracks":
+                ini = consulta["offset"]
+                itens = [{"track": {"uri": f"spotify:track:{n}"}} for n in range(ini, min(ini + 50, total))]
+                return {"items": itens, "next": "mais" if ini + 50 < total else None}
+            return None
+        return api
+
+    def test_em_ordem_toca_as_mais_recentes(self):
+        api = mock.Mock(side_effect=self._paginas(120))
+        with mock.patch.object(self.s, "_ler_token", return_value=self.tok), \
+             mock.patch.object(self.s, "_api", api), mock.patch.object(self.s, "_dispositivo", return_value="pc"):
+            res = self.s.tocar_curtidas()
+        play = [c for c in api.call_args_list if c.args[1] == "/me/player/play"][0]
+        self.assertEqual(play.args[2]["uris"][:2], ["spotify:track:0", "spotify:track:1"])
+        self.assertEqual(len(play.args[2]["uris"]), 50)  # só a primeira página
+        self.assertEqual(play.args[3], {"device_id": "pc"})
+        self.assertIn("mais recentes", res)
+
+    def test_aleatorio_busca_mais_e_embaralha(self):
+        api = mock.Mock(side_effect=self._paginas(120))
+        with mock.patch.object(self.s, "_ler_token", return_value=self.tok), \
+             mock.patch.object(self.s, "_api", api), mock.patch.object(self.s, "_dispositivo", return_value="pc"), \
+             mock.patch("random.shuffle", side_effect=lambda l: l.reverse()):
+            res = self.s.tocar_curtidas(aleatorio=True)
+        uris = [c for c in api.call_args_list if c.args[1] == "/me/player/play"][0].args[2]["uris"]
+        self.assertEqual(len(uris), 120)                 # parou quando acabaram as páginas
+        self.assertEqual(uris[0], "spotify:track:119")   # embaralhado
+        self.assertIn("aleatória", res)
+
+    def test_lista_vazia(self):
+        with mock.patch.object(self.s, "_ler_token", return_value=self.tok), \
+             mock.patch.object(self.s, "_api", side_effect=self._paginas(0)):
+            self.assertIn("vazia", self.s.tocar_curtidas())
+
+    def test_acao_tocar_musica_desvia_para_curtidas(self):
+        import aegis_acoes
+        with mock.patch.object(aegis_acoes.aegis_spotify, "configurado", return_value=True), \
+             mock.patch.object(aegis_acoes.aegis_spotify, "tocar_curtidas", return_value="ok") as cur, \
+             mock.patch.object(aegis_acoes.aegis_spotify, "tocar") as tocar:
+            aegis_acoes.tocar_musica("minhas curtidas no aleatório", log=lambda *_: None)
+        cur.assert_called_once_with(True)
+        tocar.assert_not_called()
+
+
+class TestLocalTokenSpotify(unittest.TestCase):
+    def test_token_fora_do_appdata(self):
+        import aegis_spotify
+        self.assertNotIn("appdata", aegis_spotify.ARQ_TOKEN.lower())
+
+    def test_migra_token_antigo_uma_vez(self):
+        import json, shutil, tempfile, aegis_spotify as s
+        tmp = tempfile.mkdtemp()
+        try:
+            antigo = os.path.join(tmp, "antigo.json")
+            with open(antigo, "w", encoding="utf-8") as f:
+                json.dump({"refresh_token": "r"}, f)
+            novo = os.path.join(tmp, "novo", "spotify_token.json")
+            with mock.patch.object(s, "_ARQ_ANTIGO", antigo), mock.patch.object(s, "ARQ_TOKEN", novo), \
+                 mock.patch.object(s, "PASTA", os.path.dirname(novo)):
+                s._migrar_token()
+                with open(novo, encoding="utf-8") as f:
+                    self.assertEqual(json.load(f)["refresh_token"], "r")
+                with open(antigo, "w", encoding="utf-8") as f:
+                    json.dump({"refresh_token": "outro"}, f)
+                s._migrar_token()  # já existe: não sobrescreve
+                with open(novo, encoding="utf-8") as f:
+                    self.assertEqual(json.load(f)["refresh_token"], "r")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)

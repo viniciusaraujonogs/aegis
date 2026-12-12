@@ -45,7 +45,6 @@ def _registrar_dlls_nvidia():
 _registrar_dlls_nvidia()
 
 import numpy as np
-import sounddevice as sd
 from faster_whisper import WhisperModel
 import vosk
 import edge_tts
@@ -62,6 +61,7 @@ import aegis_nlu
 import aegis_audio
 import aegis_ssl
 import aegis_config
+import aegis_dispositivos
 import aegis_tarefas
 
 aegis_ssl.preparar()  # downloads confiam também nos certificados do Windows
@@ -151,6 +151,9 @@ class Nucleo:
     def exemplo_voz(self, voz):
         """voz: aegis_config.Voz (ainda não salva) para ouvir antes de salvar."""
         self.pedidos.put(("exemplo_voz", "Olá, senhor. Esta é a minha voz com essa configuração.", voz))
+
+    def exemplo_saida(self, nome):
+        self.pedidos.put(("exemplo_saida", "Teste de som, senhor. Esta é a saída escolhida.", nome))
 
     def _executar_rotina(self, rotina_id):
         import aegis_rotinas
@@ -296,57 +299,83 @@ class Nucleo:
         def cb(indata, frames, tempo, status):
             self.fila_audio.put(bytes(indata))
 
-        with sd.RawInputStream(samplerate=aegis_audio.TAXA, blocksize=1600,
-                               dtype="int16", channels=1, callback=cb):
-            rec = vosk.KaldiRecognizer(self.modelo_vosk, aegis_audio.TAXA)
-            self.status("dormindo")
+        primeira = True
+        while not self.encerrando:
+            # (re)abre o microfone escolhido no Painel; troca de microfone não exige reiniciar
+            escolhido = aegis_config.obter().audio.microfone
+            if not primeira:
+                aegis_dispositivos.reler_dispositivos()  # enxerga microfone recém-plugado
+            primeira = False
+            try:
+                stream, aviso = aegis_dispositivos.abrir_entrada(escolhido, cb)
+            except Exception as e:
+                self.log(f"Não consegui abrir nenhum microfone: {type(e).__name__}: {e}", "erro")
+                time.sleep(3)
+                continue
+            if aviso:
+                self.log(aviso, "aviso")  # já diz que caiu no padrão do Windows
+            else:
+                self.log(f"Microfone: {escolhido or 'padrão do Windows'}", "sistema")
+            with stream:
+                self._esvaziar_fila()
+                self._laco_escuta(escolhido)
 
-            while not self.encerrando:
+    def _laco_escuta(self, escolhido):
+        """Escuta até encerrar ou até o microfone escolhido no Painel mudar."""
+        rec = vosk.KaldiRecognizer(self.modelo_vosk, aegis_audio.TAXA)
+        self.status("dormindo")
+
+        while not self.encerrando:
+            if aegis_config.obter().audio.microfone != escolhido:
+                self.log("Trocando de microfone…", "sistema")
+                return
+            try:
+                # 1) Pedidos vindos da interface
                 try:
-                    # 1) Pedidos vindos da interface
-                    try:
-                        pedido = self.pedidos.get_nowait()
-                    except queue.Empty:
-                        pedido = None
-                    if pedido:
-                        if pedido[0] == "forcar":
-                            self.log("Escuta forçada pela interface.", "sistema")
-                            self._conversa(saudar=False)
-                        elif pedido[0] == "texto":
-                            self._responder(pedido[1])
-                        elif pedido[0] == "falar":
-                            self._falar_bloqueante(pedido[1])
-                        elif pedido[0] == "exemplo_voz":
-                            self._falar_bloqueante(pedido[1], voz_override=pedido[2])
-                        elif pedido[0] == "rotina":
-                            self._executar_rotina(pedido[1])
-                        elif pedido[0] == "tarefa":
-                            self._executar_tarefa(pedido[1])
-                        self._voltar_a_dormir(rec)
-                        continue
-
-                    # 2) Escuta passiva pela palavra de ativação
-                    data = self._obter_bloco(0.2)
-                    if data is None:
-                        continue
-                    r = aegis_audio.rms(data)
-                    if r < max(self.ruido * 2.0, 100.0):  # só aprende com ruído, não com voz
-                        self.ruido = 0.98 * self.ruido + 0.02 * r
-
-                    if rec.AcceptWaveform(data):
-                        texto = json.loads(rec.Result()).get("text", "")
-                    else:
-                        texto = json.loads(rec.PartialResult()).get("partial", "")
-
-                    if self._tem_ativacao(texto):
-                        self.log("Palavra de ativação detectada!", "ok")
-                        self._conversa(saudar=True)
-                        self._voltar_a_dormir(rec)
-
-                except Exception as e:  # a escuta nunca morre
-                    self.log(f"Erro no ciclo de áudio: {type(e).__name__}: {e}", "erro")
+                    pedido = self.pedidos.get_nowait()
+                except queue.Empty:
+                    pedido = None
+                if pedido:
+                    if pedido[0] == "forcar":
+                        self.log("Escuta forçada pela interface.", "sistema")
+                        self._conversa(saudar=False)
+                    elif pedido[0] == "texto":
+                        self._responder(pedido[1])
+                    elif pedido[0] == "falar":
+                        self._falar_bloqueante(pedido[1])
+                    elif pedido[0] == "exemplo_voz":
+                        self._falar_bloqueante(pedido[1], voz_override=pedido[2])
+                    elif pedido[0] == "exemplo_saida":
+                        self._falar_bloqueante(pedido[1], saida_override=pedido[2])
+                    elif pedido[0] == "rotina":
+                        self._executar_rotina(pedido[1])
+                    elif pedido[0] == "tarefa":
+                        self._executar_tarefa(pedido[1])
                     self._voltar_a_dormir(rec)
-                    time.sleep(0.5)
+                    continue
+
+                # 2) Escuta passiva pela palavra de ativação
+                data = self._obter_bloco(0.2)
+                if data is None:
+                    continue
+                r = aegis_audio.rms(data)
+                if r < max(self.ruido * 2.0, 100.0):  # só aprende com ruído, não com voz
+                    self.ruido = 0.98 * self.ruido + 0.02 * r
+
+                if rec.AcceptWaveform(data):
+                    texto = json.loads(rec.Result()).get("text", "")
+                else:
+                    texto = json.loads(rec.PartialResult()).get("partial", "")
+
+                if self._tem_ativacao(texto):
+                    self.log("Palavra de ativação detectada!", "ok")
+                    self._conversa(saudar=True)
+                    self._voltar_a_dormir(rec)
+
+            except Exception as e:  # a escuta nunca morre
+                self.log(f"Erro no ciclo de áudio: {type(e).__name__}: {e}", "erro")
+                self._voltar_a_dormir(rec)
+                time.sleep(0.5)
 
     @staticmethod
     def _tem_ativacao(texto):
@@ -456,7 +485,7 @@ class Nucleo:
         return " ".join(s.text.strip() for s in segs).strip()
 
     # ---------- fala (bloqueante, na thread de áudio) ----------
-    def _falar_bloqueante(self, texto, voz_override=None):
+    def _falar_bloqueante(self, texto, voz_override=None, saida_override=None):
         arquivo = "resposta_gui.mp3"
         self.status("falando")
         self.emitir(tipo="fala", texto=texto)
@@ -465,6 +494,8 @@ class Nucleo:
             asyncio.run(edge_tts.Communicate(texto, v.voz, rate=f"{v.velocidade:+d}%").save(arquivo))
             p = vlc.MediaPlayer(arquivo)
             p.play()
+            aegis_dispositivos.aplicar_saida(
+                p, aegis_config.obter().audio.saida if saida_override is None else saida_override)
             time.sleep(0.3)
             limite = time.time() + 90
             while p.get_state() not in (vlc.State.Ended, vlc.State.Error) and time.time() < limite:

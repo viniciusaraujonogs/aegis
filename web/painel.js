@@ -82,6 +82,8 @@ const SECOES = {
   tarefas: { titulo: "Tarefas agendadas", sub: "Rotinas ou avisos em horários marcados", chave: "tarefas" },
   ativacao: { titulo: "Palavras de ativação", sub: "O que você fala para o AEGIS começar a ouvir", chave: "ativacao" },
   voz: { titulo: "Voz", sub: "Como o AEGIS fala e quão sensível é o microfone", chave: "voz" },
+  audio: { titulo: "Dispositivos de áudio", sub: "Qual microfone o AEGIS escuta e por onde ele fala", chave: "audio" },
+  monitor: { titulo: "Monitor do PC", sub: "CPU, memória e placa de vídeo, ao vivo", chave: null },
   programas: { titulo: "Programas", sub: "O que o AEGIS pode abrir e fechar", chave: "programas" },
   agente: { titulo: "Agente e segurança", sub: "Cérebro, esforço e o agente de computador", chave: "agente" },
 };
@@ -114,6 +116,7 @@ function irPara(secao) {
   if (estado.sujo && !confirm("Há alterações não salvas. Descartar?")) return;
   estado.secao = secao;
   estado.selecionado = null;
+  pararMonitor();
   const chaveCfg = SECOES[secao].chave;
   estado.rascunho = chaveCfg ? copiar(estado.cfg[chaveCfg]) : null;
   marcarSujo(false);
@@ -131,7 +134,8 @@ function irPara(secao) {
 function render() {
   const corpo = $("#corpo");
   const fn = { inicio: telaInicio, rotinas: telaRotinas, tarefas: telaTarefas, ativacao: telaAtivacao,
-               voz: telaVoz, programas: telaProgramas, agente: telaAgente }[estado.secao];
+               voz: telaVoz, audio: telaAudio, monitor: telaMonitor, programas: telaProgramas,
+               agente: telaAgente }[estado.secao];
   corpo.replaceChildren(fn());
 }
 
@@ -212,6 +216,8 @@ function campoAcao(acao) {
         todosProgramas().map((p) => h("option", { value: p.id, selected: p.id === acao.alvo }, p.nome)));
     case "termo":
       return h("input", { value: acao.termo, placeholder: "Numb, Linkin Park", oninput: mudar("termo"), "aria-label": "O que tocar" });
+    case "cidade":
+      return h("input", { value: acao.termo, placeholder: "Caucaia, Ceará", maxlength: 120, oninput: mudar("termo"), "aria-label": "Cidade do clima" });
     case "texto":
       return h("input", { value: acao.texto, placeholder: "Bom jogo, senhor.", oninput: mudar("texto"), "aria-label": "Frase" });
     case "url":
@@ -252,7 +258,7 @@ function telaRotinas() {
   const atual = rotinas.find((r) => r.id === estado.selecionado);
   const nova = () => {
     const id = slug("Nova rotina", rotinas.map((r) => r.id));
-    rotinas.push({ id, nome: "Nova rotina", ativa: true, frases: [], acoes: [] });
+    rotinas.push({ id, nome: "Nova rotina", ativa: true, frases: [], acoes: [], lado_a_lado: true });
     estado.selecionado = id;
     marcarSujo(); render();
   };
@@ -305,9 +311,16 @@ function editorRotina(r, rotinas) {
                 botao("", () => { r.acoes.splice(i, 1); redesenhar(); }, { classe: "icone fantasma", ic: "trash", titulo: "Remover ação" })));
           }))
         : h("p", { class: "suave" }, "Nenhuma ação ainda."),
+      r.acoes.filter((a) => a.tipo === "abrir_programa").length >= 2
+        ? h("div", { class: "linha", style: "margin-top:10px; gap:10px" },
+            chave(r.lado_a_lado !== false, (e) => { r.lado_a_lado = e.target.checked; marcarSujo(); }, "Janelas lado a lado"),
+            h("span", {}, "Colocar as janelas dos programas lado a lado"),
+            h("span", { class: "dica" }, "jogos ficam de fora"))
+        : null,
       h("div", { class: "linha", style: "margin-top:10px" }, adicionarSel,
         botao("Adicionar ação", () => {
-          r.acoes.push({ tipo: adicionarSel.value, alvo: "", termo: "", valor: 50, texto: "", url: "", segundos: 1 });
+          const tipo = adicionarSel.value;
+          r.acoes.push({ tipo, alvo: "", termo: tipo === "clima" ? "Caucaia, Ceará" : "", valor: 50, texto: "", url: "", segundos: 1 });
           redesenhar();
         }, { ic: "plus" }))));
 }
@@ -447,15 +460,199 @@ function telaVoz() {
       estado.vozesOffline ? h("span", { class: "dica" }, "Sem internet: mostrando só as vozes principais.") : null));
 }
 
+// ------------------------------------------------------------------ tela: áudio
+function seletorDispositivo(lista, atual, rotulo, aoMudar) {
+  const opcoes = [h("option", { value: "", selected: !atual }, "Padrão do Windows")];
+  if (atual && !lista.includes(atual)) opcoes.push(h("option", { value: atual, selected: true }, `${atual} (não encontrado agora)`));
+  lista.forEach((n) => opcoes.push(h("option", { value: n, selected: n === atual }, n)));
+  return h("select", { class: "cresce", "aria-label": rotulo, onchange: (e) => aoMudar(e.target.value) }, opcoes);
+}
+
+function barraNivel(id) {
+  return h("div", { class: "nivel", role: "meter", "aria-label": "Nível do microfone", "aria-valuemin": 0, "aria-valuemax": 100 },
+    h("span", { id }));
+}
+
+function telaAudio() {
+  const a = estado.rascunho;
+  const disp = estado.dispositivos;
+  if (!disp) {
+    carregarDispositivos();
+    return h("div", { class: "cartao" }, h("p", { class: "suave" }, "Procurando dispositivos de áudio…"));
+  }
+  const msgMic = h("p", { class: "msg" });
+  const msgSaida = h("p", { class: "msg" });
+  const testarMic = botao("Testar microfone", async (e) => {
+    const b = e.currentTarget;
+    b.disabled = true;
+    msgMic.className = "msg"; msgMic.textContent = "Fale alguma coisa agora (2 segundos)…";
+    try {
+      const r = await api("POST", "/audio/testar_microfone", { nome: a.microfone });
+      // vermelho só se o microfone nem abriu; silêncio ou som baixo é aviso (amarelo)
+      msgMic.className = `msg ${r.ok && r.pico >= 0.08 ? "ok" : r.pico > 0 || r.medio > 0 ? "aviso" : "erro"}`;
+      msgMic.textContent = `${r.mensagem} (pico ${Math.round(r.pico * 100)}%)`;
+      const barra = $("#nivel-teste");
+      if (barra) barra.style.width = `${Math.min(100, Math.round(r.pico * 100))}%`;
+    } catch (err) { msgMic.className = "msg erro"; msgMic.textContent = err.message; }
+    b.disabled = false;
+  }, { ic: "microphone" });
+  return h("div", { style: "max-width:720px" },
+    h("div", { class: "cartao" },
+      h("div", { class: "linha" }, h("h2", { class: "cresce", style: "margin:0" }, "Microfone (entrada)"),
+        botao("", () => { estado.dispositivos = null; render(); }, { classe: "icone fantasma", ic: "refresh", titulo: "Procurar dispositivos de novo" })),
+      h("div", { class: "linha", style: "margin-top:8px" },
+        seletorDispositivo(disp.entradas, a.microfone, "Microfone", (v) => { a.microfone = v; marcarSujo(); }), testarMic),
+      h("div", { class: "bloco" }, h("div", { class: "rotulo-nivel" }, "Resultado do teste"), barraNivel("nivel-teste"), msgMic),
+      h("div", { class: "bloco" }, h("div", { class: "rotulo-nivel" }, "Ao vivo: microfone que o AEGIS está usando"), barraNivel("nivel-vivo")),
+      h("p", { class: "dica" }, "O AEGIS abre o microfone em modo compartilhado: ele pode ser usado ao mesmo tempo pelo Discord. ",
+        "Ao salvar, a troca acontece na hora, sem reiniciar. Se o microfone escolhido for desplugado, o AEGIS usa o padrão do Windows e avisa.")),
+    h("div", { class: "cartao" },
+      h("h2", {}, "Saída (alto-falante ou fone)"),
+      h("div", { class: "linha" },
+        seletorDispositivo(disp.saidas, a.saida, "Saída de som", (v) => { a.saida = v; marcarSujo(); }),
+        botao("Tocar teste", async () => {
+          try { await api("POST", "/audio/testar_saida", { nome: a.saida }); msgSaida.className = "msg ok"; msgSaida.textContent = "Tocando a frase de teste."; }
+          catch (err) { msgSaida.className = "msg erro"; msgSaida.textContent = err.message; }
+        }, { ic: "device-speaker" })),
+      msgSaida,
+      h("p", { class: "dica" }, "Vale para a voz do AEGIS. O Spotify toca na saída escolhida dentro do próprio aplicativo do Spotify.")));
+}
+
+async function carregarDispositivos() {
+  try { estado.dispositivos = await api("GET", "/audio/dispositivos"); }
+  catch (e) { estado.dispositivos = { entradas: [], saidas: [] }; avisar(e.message, "pendente"); }
+  if (estado.secao === "audio") render();
+}
+
+// ------------------------------------------------------------------ tela: monitor
+const HIST = 60;            // 60 leituras × 2 s = últimos 2 minutos
+const monitor = { timer: null, hist: { cpu: [], ram: [], gpu: [] }, ultimo: null };
+
+function pararMonitor() {
+  clearInterval(monitor.timer);
+  monitor.timer = null;
+}
+
+// Painel embutido e oculto (engrenagem): não mede nada até voltar a aparecer
+function painelVisivel() {
+  if (document.hidden) return false;
+  try { return !window.frameElement || window.frameElement.offsetWidth > 0; } catch { return true; }
+}
+
+async function lerSistema() {
+  if (!painelVisivel()) return;
+  try {
+    const d = await api("GET", "/sistema");
+    monitor.ultimo = d;
+    const empurrar = (k, v) => { monitor.hist[k].push(v); if (monitor.hist[k].length > HIST) monitor.hist[k].shift(); };
+    empurrar("cpu", d.cpu); empurrar("ram", d.ram); empurrar("gpu", d.gpu ? d.gpu.uso : null);
+    if (estado.secao === "monitor") atualizarMonitor();
+  } catch { /* servidor ocupado: tenta na próxima */ }
+}
+
+function cartaoMetrica(id, ic, rotulo) {
+  return h("div", { class: "cartao metrica-viva", id: `m-${id}` },
+    h("div", { class: "rotulo" }, icone(ic), rotulo),
+    h("div", { class: "valor-grande" }, h("span", { class: "num" }, "–"), h("span", { class: "unidade" }, "%")),
+    h("div", { class: "detalhe" }, " "),
+    h("div", { class: "grafico", role: "img", "aria-label": `${rotulo} nos últimos 2 minutos` }),
+    h("div", { class: "extra" }));
+}
+
+function telaMonitor() {
+  if (!monitor.timer) {
+    lerSistema();
+    monitor.timer = setInterval(lerSistema, 2000);
+  }
+  setTimeout(atualizarMonitor, 0);
+  return h("div", {},
+    h("div", { class: "grade-monitor" },
+      cartaoMetrica("cpu", "cpu", "CPU"), cartaoMetrica("ram", "database", "Memória RAM"), cartaoMetrica("gpu", "device-desktop", "GPU")),
+    h("p", { class: "dica" }, "Atualiza a cada 2 segundos enquanto esta aba está aberta; fora dela, nada é medido."));
+}
+
+// gráfico de linha de uma série, eixo fixo 0–100%, com dica ao passar o mouse
+function grafico(alvo, valores, rotulo) {
+  // desenha na largura real do cartão (sem esticar: textos do eixo ficam nítidos)
+  const L = Math.max(200, Math.round(alvo.clientWidth || 300)), A = 84, m = { t: 6, d: 34, b: 6, e: 4 };
+  const ns = "http://www.w3.org/2000/svg";
+  const el = (tag, at) => { const x = document.createElementNS(ns, tag); for (const k in at) x.setAttribute(k, at[k]); return x; };
+  const svg = el("svg", { viewBox: `0 0 ${L} ${A}`, class: "spark" });
+  const x = (i) => m.e + (i + (HIST - valores.length)) * ((L - m.e - m.d) / (HIST - 1));
+  const y = (v) => m.t + (1 - v / 100) * (A - m.t - m.b);
+  for (const g of [0, 50, 100]) {
+    svg.append(el("line", { x1: m.e, x2: L - m.d, y1: y(g), y2: y(g), class: "grade-linha" }));
+    const t = el("text", { x: L - m.d + 6, y: y(g) + 3, class: "eixo" }); t.textContent = `${g}%`; svg.append(t);
+  }
+  const pts = valores.map((v, i) => (v == null ? null : [x(i), y(v)])).filter(Boolean);
+  if (pts.length > 1) {
+    const d = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join("");
+    svg.append(el("path", { d: `${d}L${pts.at(-1)[0]},${y(0)}L${pts[0][0]},${y(0)}Z`, class: "area" }));
+    svg.append(el("path", { d, class: "linha-serie" }));
+    const u = pts.at(-1);
+    svg.append(el("circle", { cx: u[0], cy: u[1], r: 3.5, class: "ponto-final" }));
+  }
+  const mira = el("line", { y1: m.t, y2: A - m.b, class: "mira", visibility: "hidden" });
+  const marca = el("circle", { r: 4, class: "ponto-final", visibility: "hidden" });
+  svg.append(mira, marca);
+  const dica = h("div", { class: "dica-grafico", hidden: true });
+  svg.addEventListener("mousemove", (ev) => {
+    const caixa = svg.getBoundingClientRect();
+    const px = ((ev.clientX - caixa.left) / caixa.width) * L;
+    let i = Math.round((px - m.e) / ((L - m.e - m.d) / (HIST - 1))) - (HIST - valores.length);
+    i = Math.max(0, Math.min(valores.length - 1, i));
+    const v = valores[i];
+    if (v == null) return;
+    mira.setAttribute("x1", x(i)); mira.setAttribute("x2", x(i)); mira.setAttribute("visibility", "visible");
+    marca.setAttribute("cx", x(i)); marca.setAttribute("cy", y(v)); marca.setAttribute("visibility", "visible");
+    const seg = (valores.length - 1 - i) * 2;
+    dica.textContent = `${rotulo}: ${Math.round(v)}% · ${seg ? `há ${seg} s` : "agora"}`;
+    dica.hidden = false;
+    dica.style.left = `${Math.min(caixa.width - 120, Math.max(0, ev.clientX - caixa.left - 50))}px`;
+  });
+  svg.addEventListener("mouseleave", () => { mira.setAttribute("visibility", "hidden"); marca.setAttribute("visibility", "hidden"); dica.hidden = true; });
+  alvo.replaceChildren(svg, dica);
+}
+
+function atualizarMonitor() {
+  const d = monitor.ultimo;
+  if (!d) return;
+  const preencher = (id, valor, detalhe, extra, rotulo) => {
+    const c = $(`#m-${id}`);
+    if (!c) return;
+    c.querySelector(".num").textContent = valor == null ? "–" : Math.round(valor);
+    c.querySelector(".detalhe").textContent = detalhe;
+    c.querySelector(".extra").replaceChildren(...extra);
+    grafico(c.querySelector(".grafico"), monitor.hist[id], rotulo);
+  };
+  const item = (ic, texto) => h("span", { class: "item-extra" }, icone(ic), texto);
+  preencher("cpu", d.cpu, `${d.cpu_nucleos} núcleos lógicos${d.cpu_ghz ? ` · ${d.cpu_ghz} GHz` : ""}`,
+    [item("cpu", `AEGIS usa ${d.aegis_ram_mb} MB de RAM`)], "CPU");
+  preencher("ram", d.ram, `${d.ram_usada_gb} de ${d.ram_total_gb} GB em uso`, [], "RAM");
+  if (d.gpu) {
+    preencher("gpu", d.gpu.uso, d.gpu.nome,
+      [item("database", `VRAM ${d.gpu.vram_usada_gb}/${d.gpu.vram_total_gb} GB (${Math.round(d.gpu.vram)}%)`),
+       item("temperature", `${Math.round(d.gpu.temp)} °C`)], "GPU");
+  } else {
+    preencher("gpu", null, "GPU NVIDIA indisponível (sem nvidia-smi)", [], "GPU");
+  }
+}
+
+// API da janela nativa: no Painel embutido ela existe na janela de cima (mesma origem)
+function apiNativa() {
+  try { return window.pywebview?.api || window.parent?.pywebview?.api || null; } catch { return null; }
+}
+
 // ------------------------------------------------------------------ tela: programas
 function telaProgramas() {
   const progs = estado.rascunho;
   const msg = h("p", { class: "msg" });
   const caminho = h("input", { class: "cresce", placeholder: "C:\\Program Files\\Discord\\Discord.exe", "aria-label": "Caminho do programa" });
   const nome = h("input", { placeholder: "Discord", maxlength: 40, "aria-label": "Nome falado", style: "width:180px" });
-  const procurar = window.pywebview?.api?.escolher_exe
+  const nativo = apiNativa();
+  const procurar = nativo?.escolher_exe
     ? botao("Procurar", async () => {
-        const c = await window.pywebview.api.escolher_exe();
+        const c = await nativo.escolher_exe();
         if (c) { caminho.value = c; await validar(); }
       }, { ic: "folder" })
     : null;
@@ -523,6 +720,11 @@ function conectar() {
   ws.onclose = (e) => { $("#conexao").classList.add("off"); if (e.code !== 1008) setTimeout(conectar, 3000); };
   ws.onmessage = async (m) => {
     const ev = JSON.parse(m.data);
+    if (ev.tipo === "nivel") {
+      const b = document.getElementById("nivel-vivo");
+      if (b) b.style.width = `${Math.min(100, Math.round(ev.valor * 100))}%`;
+      return;
+    }
     // outra janela (ou uma tarefa "uma vez") mudou a configuração: atualiza se não houver edição em curso
     if (ev.tipo === "config" && !estado.sujo) {
       const r = await api("GET", "/config");

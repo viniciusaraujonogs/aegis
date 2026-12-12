@@ -157,10 +157,29 @@ function enviar(obj) {
 // ---------------------------------------------------------------- controles
 $("#btn-ouvir").addEventListener("click", () => enviar({ acao: "ouvir" }));
 $("#btn-parar").addEventListener("click", () => enviar({ acao: "parar_agente" }));
-$("#btn-painel").addEventListener("click", () => {
-  if (api()?.painel) api().painel();  // janela nativa: abre a janela do Painel
-  else window.open(`/painel?token=${encodeURIComponent(token)}`, "aegis-painel");
-});
+// Painel na mesma janela, ao lado do orbe. A escolha (aberto/fechado) fica lembrada.
+const CHAVE_PAINEL = "aegis.painel";
+function mostrarPainel(aberto, { ajustarJanela = true } = {}) {
+  const quadro = $("#painel-embutido");
+  if (aberto && !quadro.getAttribute("src")) quadro.src = `/painel?token=${encodeURIComponent(token)}`;
+  quadro.hidden = !aberto;
+  document.body.dataset.painel = aberto ? "aberto" : "fechado";
+  $("#btn-painel").setAttribute("aria-pressed", String(aberto));
+  try { localStorage.setItem(CHAVE_PAINEL, aberto ? "1" : "0"); } catch { /* sem armazenamento */ }
+  if (ajustarJanela) api()?.ajustar_largura?.(aberto);  // janela nativa: alarga ou estreita
+}
+$("#btn-painel").addEventListener("click", () => mostrarPainel(document.body.dataset.painel !== "aberto"));
+if (MODO === "normal") {
+  let salvo = null;
+  try { salvo = localStorage.getItem(CHAVE_PAINEL); } catch { /* sem armazenamento */ }
+  const aberto = salvo !== "0";  // padrão: tudo na mesma tela
+  // a janela nativa já nasce larga; só estreita se o usuário tinha fechado o Painel
+  mostrarPainel(aberto, { ajustarJanela: false });
+  if (!aberto) {
+    if (api()) api().ajustar_largura?.(false);
+    else window.addEventListener("pywebviewready", () => api()?.ajustar_largura?.(false), { once: true });
+  }
+}
 const agenteAtivo = () => document.body.dataset.agente === "1";
 $("#btn-mini").addEventListener("click", () => api()?.mini());
 if (!api() && MODO === "normal") {

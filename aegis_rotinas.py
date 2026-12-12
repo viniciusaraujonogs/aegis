@@ -82,10 +82,24 @@ def fechar_programa(alvo, cfg=None):
     return f"{p.nome} fechado." if r.returncode == 0 else f"{p.nome} não parece estar aberto."
 
 
-def executar_acao(a, log=print, cfg=None, parar=None):
-    """Executa uma ação do catálogo. Devolve o texto do resultado."""
+# ações cujo resultado o AEGIS fala no fim da rotina (na ordem em que aparecem)
+FALADAS = ("falar", "clima", "noticias", "sugestao")
+
+
+def executar_acao(a, log=print, cfg=None, parar=None, cidade=""):
+    """Executa uma ação do catálogo. Devolve o texto do resultado.
+
+    cidade: a da ação "Falar o clima" da mesma rotina (a sugestão leva o clima em conta).
+    """
     import aegis_acoes
     t = a.tipo
+    if t in ("clima", "noticias", "sugestao"):
+        import aegis_informacoes
+        if t == "clima":
+            return aegis_informacoes.falar_clima(a.termo)
+        if t == "noticias":
+            return aegis_informacoes.falar_noticias()
+        return aegis_informacoes.falar_sugestao(cidade)
     if t == "abrir_programa":
         return abrir_programa(a.alvo, cfg)
     if t == "fechar_programa":
@@ -116,6 +130,21 @@ def executar_acao(a, log=print, cfg=None, parar=None):
     raise ValueError(f"ação desconhecida: {t}")
 
 
+def organizar_janelas(alvos, cfg, log=print):
+    """2+ programas abertos pela rotina (jogos não contam): janelas lado a lado, em segundo plano."""
+    import aegis_janelas
+    grupos, vistos = [], set()
+    for alvo in alvos:
+        procs = aegis_janelas.processos_de(alvo, cfg)
+        if procs and alvo not in vistos:
+            vistos.add(alvo)
+            grupos.append((alvo, procs))
+    if len(grupos) < 2:
+        return False
+    aegis_janelas.organizar_em_segundo_plano(grupos, log)
+    return True
+
+
 def executar(rotina, log=print, cfg=None):
     """Executa as ações em ordem. Uma ação que falha não impede as seguintes.
 
@@ -123,16 +152,21 @@ def executar(rotina, log=print, cfg=None):
     """
     cfg = cfg or aegis_config.obter()
     log(f"ROTINA: {rotina.nome} ({len(rotina.acoes)} ações)")
-    falas, falhas = [], 0
+    falas, falhas, abertos = [], 0, []
+    cidade = next((a.termo for a in rotina.acoes if a.tipo == "clima"), "")
     for a in rotina.acoes:
         try:
-            res = executar_acao(a, log, cfg)
+            res = executar_acao(a, log, cfg, cidade=cidade)
             log(f"ROTINA: {a.tipo} -> {res}" if res else f"ROTINA: {a.tipo}")
-            if a.tipo == "falar":
+            if a.tipo in FALADAS and res:
                 falas.append(res)
+            elif a.tipo == "abrir_programa" and res.startswith("Abrindo"):
+                abertos.append(a.alvo)
         except Exception as e:
             falhas += 1
             log(f"ROTINA: {a.tipo} falhou: {type(e).__name__}: {e}")
+    if rotina.lado_a_lado:
+        organizar_janelas(abertos, cfg, log)
     if falas:
         fala = " ".join(falas)
     else:

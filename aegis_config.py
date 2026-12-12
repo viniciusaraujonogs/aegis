@@ -53,7 +53,7 @@ class _Base(BaseModel):
 # ------------------------------------------------------------------ catálogo de ações
 TIPOS_ACAO = ("abrir_programa", "fechar_programa", "tocar_musica", "tocar_navegador", "volume",
               "pausar_musica", "continuar_musica", "proxima_musica", "parar_musica", "falar",
-              "abrir_site", "esperar")
+              "abrir_site", "esperar", "clima", "noticias", "sugestao")
 
 CATALOGO_ACOES = [
     # tipo, rótulo, ícone, campo que a ação usa ("" = nenhum)
@@ -69,6 +69,10 @@ CATALOGO_ACOES = [
     {"tipo": "falar", "rotulo": "Falar uma frase", "icone": "message", "campo": "texto"},
     {"tipo": "abrir_site", "rotulo": "Abrir site", "icone": "world", "campo": "url"},
     {"tipo": "esperar", "rotulo": "Esperar", "icone": "hourglass", "campo": "segundos"},
+    # v3.3: informações faladas (Open-Meteo e G1; sem chave de API)
+    {"tipo": "clima", "rotulo": "Falar o clima", "icone": "temperature", "campo": "cidade"},
+    {"tipo": "noticias", "rotulo": "Falar as notícias (G1)", "icone": "info-circle", "campo": ""},
+    {"tipo": "sugestao", "rotulo": "Sugestão do momento", "icone": "bolt", "campo": ""},
 ]
 
 
@@ -88,6 +92,8 @@ class Acao(_Base):
             raise ValueError("escolha o programa")
         if t in ("tocar_musica", "tocar_navegador") and not self.termo:
             raise ValueError("diga o que tocar")
+        if t == "clima" and len(self.termo.strip()) < 2:
+            raise ValueError("escreva a cidade do clima")
         if t == "falar" and not self.texto:
             raise ValueError("escreva a frase")
         if t == "abrir_site" and not re.match(r"^https://[^\s/$.?#][^\s]*$", self.url):
@@ -101,6 +107,7 @@ class Rotina(_Base):
     ativa: bool = True
     frases: List[str] = Field(min_length=1, max_length=10)
     acoes: List[Acao] = Field(min_length=1, max_length=20)
+    lado_a_lado: bool = True  # v3.3: janelas que a rotina abriu ficam lado a lado
 
     @field_validator("id")
     @classmethod
@@ -208,6 +215,12 @@ class Voz(_Base):
     sensibilidade: int = Field(350, ge=100, le=3000)   # RMS mínimo para contar como voz
 
 
+class Audio(_Base):
+    """Dispositivos pelo NOME que o Windows mostra; vazio = padrão do Windows."""
+    microfone: str = Field("", max_length=160)
+    saida: str = Field("", max_length=160)
+
+
 class Agente(_Base):
     motor: Literal["auto", "claude", "ollama"] = "auto"
     esforco: Literal["low", "medium", "high"] = "low"
@@ -219,6 +232,7 @@ class Config(_Base):
     versao: int = VERSAO
     ativacao: Ativacao = Ativacao(palavras=["sócrates", "socrates", "so crates"])
     voz: Voz = Voz()
+    audio: Audio = Audio()
     agente: Agente = Agente()
     programas: List[Programa] = Field(default_factory=list, max_length=50)
     rotinas: List[Rotina] = Field(default_factory=list, max_length=50)
@@ -342,7 +356,7 @@ def salvar(dados):
     return cfg
 
 
-SECOES = ("ativacao", "voz", "agente", "programas", "rotinas", "tarefas")
+SECOES = ("ativacao", "voz", "audio", "agente", "programas", "rotinas", "tarefas")
 
 
 def atualizar_secao(secao, valor):

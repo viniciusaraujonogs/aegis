@@ -1,9 +1,9 @@
 ---
 projeto: AEGIS
-versao: "3.2"
+versao: "3.3"
 atualizado: 2026-12-12
 status: implementado
-tags: [aegis, documentacao, v3-2, painel, escopo]
+tags: [aegis, documentacao, v3-2, v3-3, painel, escopo]
 ---
 
 # Painel de configuração do AEGIS (v3.2): escopo, arquitetura e uso
@@ -44,6 +44,8 @@ código passa a **ler** esse arquivo em vez de ter valores fixos.
 | **Ativação** (microfone) | Adicionar/remover palavras de ativação, com validação contra o vocabulário do Vosk |
 | **Voz** (onda sonora) | Voz da fala (vozes pt-BR do edge-tts), velocidade, botão "ouvir exemplo", sensibilidade do microfone |
 | **Programas** (grade) | Ver o catálogo de programas e adicionar novos escolhendo o executável (.exe) |
+| **Áudio** (fone) — v3.3 | Escolher o **microfone** e a **saída** de som entre os dispositivos do Windows, testar o microfone (nível em 2 s), nível ao vivo do microfone em uso, tocar frase de teste na saída |
+| **Monitor** (atividade) — v3.3 | CPU, RAM e GPU ao vivo (atualiza a cada 2 s, últimos 2 minutos em gráfico), VRAM, temperatura da GPU e memória usada pelo AEGIS |
 | **Agente** (escudo) | Motor (automático/Claude/Ollama), esforço, ligar/desligar o agente de computador, limites |
 
 ### Fora (agora)
@@ -108,6 +110,16 @@ versionável. Validação forte evita arquivo quebrado derrubar o AEGIS.
 | Rotina disparando duas vezes no mesmo minuto | Correção | Registro do último disparo por tarefa |
 | Memória: segunda janela WebView2 (~80–120 MB) | Desempenho | Painel criado só quando aberto e destruído ao fechar |
 | Agendador gastando CPU | Desempenho | Thread dormindo 15 s entre checagens (custo desprezível) |
+| Microfone do headset disputado com o Discord | Utilidade | Escolha do microfone no Painel (ex.: o da webcam); o AEGIS abre em modo **compartilhado** (WASAPI), então nem o mesmo microfone dá conflito |
+| Microfone escolhido desplugado | Confiabilidade | Usa o padrão do Windows e avisa; ao salvar de novo, relê os dispositivos (microfone recém-plugado aparece) |
+| Taxa do microfone diferente de 16 kHz (webcams usam 44,1/48 kHz) | Correção | Conversão automática do WASAPI; MME como reserva |
+| Listar dispositivos derrubando o microfone em uso | Confiabilidade | A lista é lida num processo separado; o PortAudio só é reiniciado com o microfone fechado, na troca |
+| Monitor gastando CPU/GPU | Desempenho | Só mede com a aba aberta; `nvidia-smi` no máximo a cada 1,5 s, mesmo com várias janelas |
+| Rotina mexendo em janelas de outros programas | Segurança | Só posiciona as janelas dos programas que a própria rotina abriu (pelo nome do processo); nada é fechado nem clicado; jogos ficam de fora |
+| Tela de carregamento confundida com a janela (ex.: Discord atualizando) | Correção | Janelas menores que 420×320 são ignoradas; espera até 20 s em segundo plano, sem atrasar a fala |
+| Clima/notícias sem internet ou fora do ar | Confiabilidade | Frase curta de aviso; a rotina continua; a sugestão usa só a hora |
+| Privacidade nas consultas de clima e notícias | Segurança | Só o nome da cidade vai ao Open-Meteo; nada vai ao G1; sem chave de API |
+| Feed grande ou compactado (o G1 às vezes manda gzip sem pedir) | Segurança | Leitura limitada a 2 MB e descompressão com teto de 8 MB |
 | Recarregar o Vosk a cada mudança | Desempenho | Só o reconhecedor é recriado (milissegundos); o modelo fica carregado |
 
 ## 5. Testes (implementados: `tests/test_painel.py`, 58 testes)
@@ -136,12 +148,25 @@ versionável. Validação forte evita arquivo quebrado derrubar o AEGIS.
 | `aegis_tarefas.py` | Agendador (15 s), próximo horário, sem disparo duplo nem atrasado |
 | `aegis_painel_api.py` | API REST `/api/...` com token e checagem de Origin |
 | `web/painel.html`, `painel.css`, `painel.js` | Interface (sem frameworks; texto do usuário só por `textContent`) |
-| `web/vendor/tabler/` | 38 ícones Tabler (MIT) copiados para um único arquivo, sem nada externo |
+| `aegis_dispositivos.py` | Listar, abrir e testar microfones (WASAPI compartilhado, 16 kHz); escolher a saída no VLC (v3.3) |
+| `aegis_janelas.py` | Rotina com 2+ programas: espera as janelas aparecerem (até 20 s) e as põe lado a lado (v3.3) |
+| `aegis_informacoes.py` | Ações de rotina de clima (Open-Meteo), notícias (RSS do G1) e sugestão do momento (v3.3) |
+| `aegis_sistema.py` | Leituras de CPU, RAM e GPU para a aba Monitor (v3.3) |
+| `web/vendor/tabler/` | 43 ícones Tabler (MIT) copiados para um único arquivo, sem nada externo |
 
 Variáveis de ambiente continuam valendo e **têm prioridade** sobre o Painel (uso avançado):
 `AEGIS_MOTOR`, `AEGIS_CLAUDE_EFFORT`, `AEGIS_WHISPER`.
 
 ## 7. Problemas conhecidos e próximos passos
+
+- Desde a v3.3 o Painel fica **na mesma janela** do orbe (à direita, num `iframe` da mesma origem,
+  carregado só na primeira abertura). A engrenagem mostra/oculta e a janela vai de 440×680 para
+  1340×760. Janela estreita (< 860 px) com o Painel aberto mostra só o Painel.
+
+- A saída escolhida vale para a voz do AEGIS (e o player antigo). O **Spotify** usa a saída
+  configurada dentro do próprio aplicativo do Spotify.
+- Um microfone plugado com o AEGIS aberto aparece na lista na hora; para o AEGIS passar a usá-lo,
+  basta salvar a escolha.
 
 - A validação de palavra de ativação no vocabulário só funciona com o AEGIS completo rodando
   (no modo `--sem-nucleo` a palavra é aceita com aviso).

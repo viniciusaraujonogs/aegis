@@ -74,32 +74,6 @@ class Ponte:
 ponte = Ponte()
 
 
-# ---------------------------------------------------------------- hardware
-def _ler_gpu():
-    try:
-        r = subprocess.run(
-            ["nvidia-smi", "--query-gpu=name,temperature.gpu,utilization.gpu,memory.used,memory.total",
-             "--format=csv,noheader,nounits"],
-            capture_output=True, text=True, timeout=3,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        nome, temp, uso, usada, total = [x.strip() for x in r.stdout.strip().split("\n")[0].split(",")]
-        return {"nome": nome, "temp": float(temp), "uso": float(uso),
-                "vram": round(float(usada) / float(total) * 100, 1)}
-    except Exception:
-        return None
-
-
-async def _monitor_hardware():
-    psutil.cpu_percent(None)
-    while True:
-        await asyncio.sleep(2)
-        if not ponte.clientes:
-            continue
-        gpu = await asyncio.to_thread(_ler_gpu)
-        ponte.emitir({"tipo": "hardware", "cpu": psutil.cpu_percent(None),
-                      "ram": psutil.virtual_memory().percent, "gpu": gpu})
-
-
 # ---------------------------------------------------------------- app
 @asynccontextmanager
 async def ciclo_de_vida(app):
@@ -223,7 +197,8 @@ def _esperar_servidor(timeout=15):
     return False
 
 
-TAMANHO_NORMAL = (440, 680)
+TAMANHO_NORMAL = (440, 680)       # só o orbe e os comandos
+TAMANHO_COM_PAINEL = (1340, 760)  # orbe + Painel lado a lado (padrão)
 TAMANHO_MINI = 132
 
 
@@ -233,8 +208,6 @@ class ApiJanelas:
     def __init__(self):
         self._normal = None
         self._mini = None
-        self._painel = None
-        self._url_painel = ""
 
     def mini(self):
         self._normal.hide()
@@ -245,26 +218,18 @@ class ApiJanelas:
         self._normal.show()
         self._normal.restore()
 
-    def painel(self):
-        """Abre o Painel (criado só quando pedido; ao fechar, a memória é liberada)."""
-        import webview
-        if self._painel is not None:
-            self._painel.show()
-            self._painel.restore()
-            return
-        self._painel = webview.create_window(
-            "AEGIS · Painel", self._url_painel, width=1100, height=720, min_size=(880, 560),
-            background_color="#05070d", js_api=self)
-
-        def fechou():
-            self._painel = None
-        self._painel.events.closed += fechou
+    def ajustar_largura(self, com_painel):
+        """Engrenagem: alarga a janela para o Painel ao lado, ou volta ao tamanho compacto."""
+        w, h = TAMANHO_COM_PAINEL if com_painel else TAMANHO_NORMAL
+        try:
+            self._normal.resize(w, h)
+        except Exception:
+            pass  # maximizada ou fechando: o layout se ajusta sozinho
 
     def escolher_exe(self):
         """Seletor de arquivo nativo para cadastrar um programa (.exe)."""
         import webview
-        janela = self._painel or self._normal
-        r = janela.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=False,
+        r = self._normal.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=False,
                                       file_types=("Programas (*.exe)",))
         return r[0] if r else ""
 
@@ -276,9 +241,8 @@ def _abrir_janelas(url):
     import webview
 
     api = JANELAS
-    api._url_painel = url.replace("/?", "/painel?", 1)
     api._normal = webview.create_window(
-        "AEGIS OS", url, width=TAMANHO_NORMAL[0], height=TAMANHO_NORMAL[1],
+        "AEGIS OS", url, width=TAMANHO_COM_PAINEL[0], height=TAMANHO_COM_PAINEL[1],
         min_size=(360, 520), background_color="#05070d", js_api=api)
 
     # janela mini: sem borda, sempre por cima, centralizada no topo da tela

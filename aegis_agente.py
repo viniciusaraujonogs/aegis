@@ -249,7 +249,7 @@ SCHEMA_FERRAMENTAS = [
         "parameters": {"type": "object", "properties": {"nome_programa": {
             "type": "string", "enum": sorted(aegis_acoes.PROGRAMAS)}}, "required": ["nome_programa"]}}},
     {"type": "function", "function": {
-        "name": "tocar_musica", "description": "Toca uma música no aplicativo do Spotify do PC. É o PADRÃO para qualquer pedido de música.",
+        "name": "tocar_musica", "description": "Toca uma música no aplicativo do Spotify do PC. É o PADRÃO para qualquer pedido de música. Para a lista de Curtidas do usuário use termo 'minhas curtidas' (acrescente 'aleatório' se ele pedir embaralhado).",
         "parameters": {"type": "object", "properties": {"termo": {"type": "string"}}, "required": ["termo"]}}},
     {"type": "function", "function": {
         "name": "tocar_no_navegador", "description": "Toca uma música ou vídeo no YouTube, no Chrome. Use SÓ quando o usuário pedir navegador, Chrome ou YouTube.",

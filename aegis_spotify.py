@@ -13,7 +13,7 @@ Configuração (uma vez):
   3. Rode:  .venv\\Scripts\\python.exe aegis_spotify.py login
      e autorize no navegador (o login é feito por você no site do Spotify).
 
-O token fica em %LOCALAPPDATA%\\aegis\\spotify_token.json (só neste PC).
+O token fica em %USERPROFILE%\\.aegis\\spotify_token.json (só neste PC).
 Permissões pedidas: ler e controlar a reprodução. Nada de playlists, perfil ou e-mail.
 """
 import base64
@@ -23,6 +23,7 @@ import hashlib
 import http.server
 import json
 import os
+import random
 import secrets
 import ssl
 import subprocess
@@ -34,11 +35,50 @@ import urllib.parse
 import urllib.request
 import webbrowser
 
-CLIENT_ID = os.getenv("AEGIS_SPOTIFY_CLIENT_ID", "").strip()
+def _variavel_usuario(nome):
+    """Lê a variável do processo; se faltar, a variável de usuário salva no Windows.
+
+    Terminais abertos antes de a variável ser criada não a recebem, e o AEGIS achava que o
+    Spotify não estava conectado. O Client ID não é segredo (o login usa PKCE).
+    """
+    valor = os.getenv(nome, "").strip()
+    if valor or os.name != "nt":
+        return valor
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as chave:
+            return str(winreg.QueryValueEx(chave, nome)[0]).strip()
+    except OSError:
+        return ""
+
+
+CLIENT_ID = _variavel_usuario("AEGIS_SPOTIFY_CLIENT_ID")
 REDIRECT = "http://127.0.0.1:8888/callback"
-ESCOPOS = "user-read-playback-state user-modify-playback-state"
-PASTA = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "aegis")
+# user-library-read: ler a lista de Curtidas (só leitura; o AEGIS não curte nem remove nada)
+ESCOPOS = "user-read-playback-state user-modify-playback-state user-library-read"
+# Fora do AppData de propósito: arquivos criados em AppData\Local por apps empacotados (como o
+# terminal do app do Claude) vão para uma cópia privada que o AEGIS aberto pelo usuário não enxerga.
+PASTA = os.path.join(os.path.expanduser("~"), ".aegis")
 ARQ_TOKEN = os.path.join(PASTA, "spotify_token.json")
+_ARQ_ANTIGO = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "aegis", "spotify_token.json")
+
+
+def _migrar_token():
+    """Traz o token do local antigo (até a v3.2.1) para a pasta nova, uma vez."""
+    if os.path.exists(ARQ_TOKEN) or not os.path.exists(_ARQ_ANTIGO):
+        return
+    try:
+        os.makedirs(PASTA, exist_ok=True)
+        with open(_ARQ_ANTIGO, encoding="utf-8") as f:
+            dados = f.read()
+        json.loads(dados)  # só copia se for um token válido
+        with open(ARQ_TOKEN, "w", encoding="utf-8") as f:
+            f.write(dados)
+    except (OSError, ValueError):
+        pass
+
+
+_migrar_token()
 API = "https://api.spotify.com/v1"
 CONTAS = "https://accounts.spotify.com"
 
@@ -218,6 +258,54 @@ def tocar(termo):
     return f"Tocando {faixa['name']}, de {artista}, no Spotify."
 
 
+# ------------------------------------------------------------------ curtidas
+_RE_CURTIDAS = re.compile(r"\b(curtidas?|que eu curti|favoritas|liked songs|minha biblioteca)\b")
+_RE_ALEATORIO = re.compile(r"\b(aleatori\w*|embaralh\w*|misturad\w*|shuffle)\b")
+MAX_CURTIDAS = 200
+
+
+def _sem_acento(texto):
+    import unicodedata
+    t = unicodedata.normalize("NFD", (texto or "").lower())
+    return "".join(c for c in t if unicodedata.category(c) != "Mn")
+
+
+def eh_curtidas(termo):
+    """"minhas curtidas", "músicas curtidas", "as que eu curti", "minhas favoritas"…"""
+    return bool(_RE_CURTIDAS.search(_sem_acento(termo)))
+
+
+def pede_aleatorio(termo):
+    return bool(_RE_ALEATORIO.search(_sem_acento(termo)))
+
+
+def tem_escopo(escopo):
+    return escopo in ((_ler_token() or {}).get("scope") or "").split()
+
+
+def tocar_curtidas(aleatorio=False):
+    """Toca a lista de Curtidas: em ordem (mais recentes primeiro) ou embaralhada."""
+    if not tem_escopo("user-library-read"):
+        raise ErroSpotify("falta permissão para ler suas Curtidas. Refaça o login uma vez: "
+                          ".venv\\Scripts\\python.exe aegis_spotify.py login")
+    paginas = MAX_CURTIDAS // 50 if aleatorio else 1
+    uris = []
+    for i in range(paginas):
+        r = _api("GET", "/me/tracks", consulta={"limit": 50, "offset": i * 50}) or {}
+        itens = r.get("items", [])
+        uris += [it["track"]["uri"] for it in itens if (it.get("track") or {}).get("uri")]
+        if not r.get("next"):
+            break
+    if not uris:
+        return "Sua lista de Curtidas está vazia, senhor."
+    if aleatorio:
+        random.shuffle(uris)
+    dev = _dispositivo()
+    _api("PUT", "/me/player/play", {"uris": uris}, {"device_id": dev})
+    jeito = "em ordem aleatória" if aleatorio else "começando pelas mais recentes"
+    return f"Tocando suas Curtidas no Spotify, {jeito}."
+
+
 def pausar():
     _api("PUT", "/me/player/pause")
     return "Música pausada."
@@ -255,6 +343,8 @@ def tocando_agora():
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "login":
         login()
+    elif len(sys.argv) > 1 and sys.argv[1] == "curtidas":
+        print(tocar_curtidas(aleatorio="aleatorio" in sys.argv[2:]))
     elif len(sys.argv) > 2 and sys.argv[1] == "tocar":
         print(tocar(" ".join(sys.argv[2:])))
     else:

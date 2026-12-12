@@ -16,6 +16,8 @@ Data: 11/12/2026. Testes automáticos: **63, todos passando** (`python -m unitte
 | Você diz | O que acontece |
 |---|---|
 | "toca Numb" / "toca Coldplay no Spotify" | Toca no **aplicativo do Spotify** do PC (API oficial) |
+| "toca minhas curtidas" / "as músicas que eu curti" | Toca a sua lista de **Curtidas**, começando pelas mais recentes (v3.2.1) |
+| "toca minhas curtidas no aleatório" / "embaralhadas" | Curtidas em ordem aleatória (sorteia entre as 200 mais recentes) |
 | "toca lofi no navegador" / "no Chrome" / "no YouTube" | Abre o **Chrome já tocando** o 1º vídeo do YouTube |
 | "pesquisa gatos no YouTube" | Abre a página de resultados (só pesquisa) |
 | "próxima música", "volta a música", "continua a música" | Controle do Spotify |
@@ -25,6 +27,11 @@ Data: 11/12/2026. Testes automáticos: **63, todos passando** (`python -m unitte
 
 Pedidos abertos ("coloca uma música animada pra treinar") vão para o Claude, que usa as mesmas
 ferramentas (`tocar_musica`, `tocar_no_navegador`, `controlar_musica`).
+
+> **Permissões pedidas ao Spotify:** ver e controlar o que está tocando e, desde a v3.2.1, **ler**
+> suas Curtidas. O AEGIS nunca curte, remove ou altera nada na sua biblioteca. Quem conectou antes
+> da v3.2.1 precisa refazer o login uma vez (`.venv\Scripts\python.exe aegis_spotify.py login`);
+> o AEGIS avisa quando falta a permissão.
 
 ### Conectar o Spotify (uma vez, ~3 minutos)
 
@@ -51,14 +58,14 @@ A API do Spotify só controla a reprodução em contas **Premium**.
 5. Teste: `.venv\Scripts\python.exe aegis_spotify.py tocar numb linkin park`
 
 O AEGIS pede só duas permissões: **ler** e **controlar** a reprodução. Não acessa playlists, perfil
-nem e-mail. O token fica em `%LOCALAPPDATA%\aegis\spotify_token.json`; para desconectar, apague esse
+nem e-mail. O token fica em `%USERPROFILE%\.aegis\spotify_token.json`; para desconectar, apague esse
 arquivo e remova o app em <https://www.spotify.com/account/apps/>.
 
 **Problemas comuns (vistos na primeira conexão, 12/12/2026):**
 - *"The user is not registered for this application"*: a conta que clicou em "Concordar" não é a
   dona do app. Refaça o login (a tela sempre mostra "Não é você?") com a conta certa, ou adicione a
   outra conta em **User Management** no painel.
-- Para refazer o login: apague `%LOCALAPPDATA%\aegis\spotify_token.json` e rode `aegis_spotify.py login`.
+- Para refazer o login: apague `%USERPROFILE%\.aegis\spotify_token.json` e rode `aegis_spotify.py login`.
 
 Enquanto o Spotify não estiver conectado, "toca X" abre a busca do Spotify e avisa que falta conectar.
 

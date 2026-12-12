@@ -29,10 +29,22 @@ body {
   background: radial-gradient(ellipse at 50% 30%, #0b1a2a 0%, var(--fundo) 65%);
   color: var(--texto);
   font: 13px/1.45 var(--sans);
-  display: grid;
-  grid-template-rows: auto minmax(220px, 1.1fr) minmax(160px, 1fr);
+  display: flex;
   overflow: hidden;
   user-select: none;
+}
+/* coluna do AEGIS (orbe + comandos); com o Painel aberto, fica fixa à esquerda */
+.lado-aegis {
+  flex: 1 1 auto; min-width: 0; height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(220px, 1.1fr) minmax(160px, 1fr);
+}
+body[data-painel="aberto"] .lado-aegis { flex: 0 0 420px; border-right: 1px solid var(--linha); }
+.painel-embutido { flex: 1 1 auto; min-width: 0; height: 100%; border: 0; background: #05070d; display: block; }
+body[data-painel="aberto"] #btn-painel { color: var(--ciano); border-color: var(--linha-forte); }
+/* janela estreita demais para os dois: o Painel ocupa tudo e o orbe some até alargar */
+@media (max-width: 860px) {
+  body[data-painel="aberto"] .lado-aegis { display: none; }
 }
 
 /* ---------- topo ---------- */
@@ -93,10 +105,9 @@ body.sem-webgl .orbe-reserva {
 @keyframes entrar { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 
 /* ---------- modo mini: só o orbe (janela pequena, sem borda, no topo da tela) ---------- */
-body[data-modo="mini"] {
-  background: transparent;
-  grid-template-rows: 1fr;
-}
+body[data-modo="mini"] { background: transparent; }
+body[data-modo="mini"] .lado-aegis { grid-template-rows: 1fr; flex: 1 1 auto; border: 0; }
+body[data-modo="mini"] .painel-embutido { display: none !important; }
 body[data-modo="mini"] .topo,
 body[data-modo="mini"] .painel { display: none; }
 body[data-modo="mini"] .orbe-area {

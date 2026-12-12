@@ -143,6 +143,42 @@ def validar_ativacao(dados: _Palavra):
     return {"ok": ok, "mensagem": msg}
 
 
+# ---------------------------------------------------------------- áudio e sistema
+@api.get("/audio/dispositivos")
+async def dispositivos_audio():
+    import aegis_dispositivos
+    entradas, saidas = await asyncio.gather(asyncio.to_thread(aegis_dispositivos.listar_entradas),
+                                            asyncio.to_thread(aegis_dispositivos.listar_saidas))
+    return {"entradas": entradas, "saidas": saidas}
+
+
+class _Microfone(BaseModel):
+    nome: str = Field("", max_length=160)
+
+
+@api.post("/audio/testar_microfone")
+async def testar_microfone(dados: _Microfone):
+    import aegis_dispositivos
+    try:
+        return await asyncio.to_thread(aegis_dispositivos.testar_entrada, dados.nome, 2.0)
+    except Exception as e:
+        return {"ok": False, "mensagem": f"Não consegui abrir o microfone: {type(e).__name__}.", "pico": 0, "medio": 0}
+
+
+@api.post("/audio/testar_saida")
+def testar_saida(dados: _Microfone):
+    """Toca a frase de exemplo no alto-falante escolhido (ainda não salvo)."""
+    n = _nucleo()
+    n.exemplo_saida(dados.nome)
+    return {"ok": True}
+
+
+@api.get("/sistema")
+async def sistema():
+    import aegis_sistema
+    return await asyncio.to_thread(aegis_sistema.ler)
+
+
 class _Caminho(BaseModel):
     caminho: str = Field(min_length=4, max_length=260)
 

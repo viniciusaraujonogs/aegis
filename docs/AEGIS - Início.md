@@ -1,6 +1,6 @@
 ---
 projeto: AEGIS
-versao_atual: "3.2"
+versao_atual: "3.3"
 atualizado: 2026-12-12
 tags: [aegis, indice]
 ---
@@ -11,13 +11,13 @@ Assistente pessoal por voz para Windows (palavra de ativação padrão: **"Sócr
 Código em `C:\aegis`. Esta pasta do cofre **é** a pasta `C:\aegis\docs` (as duas são a mesma,
 ligadas por um atalho do tipo *junction*): editar aqui ou lá dá no mesmo.
 
-**Versão atual: 3.2**. Veja o [[Histórico de versões]].
+**Versão atual: 3.3**. Veja o [[Histórico de versões]].
 
 ## Documentação
 
 | Nota | Versão | Assunto |
 |---|---|---|
-| [[PAINEL_CONFIGURACAO]] | 3.2 | Painel de configuração: rotinas, tarefas, ativação, voz, programas, agente |
+| [[PAINEL_CONFIGURACAO]] | 3.3 | Painel de configuração: rotinas, tarefas, ativação, voz, áudio, programas, agente, monitor |
 | [[MUSICA_VOZ_AGENTE]] | 3.1 | Spotify, interface compacta, modo mini, Whisper turbo, agente de computador, dicas J.A.R.V.I.S. |
 | [[INTERFACE_WEB]] | 3.0 | Interface web com orbe 3D, arquitetura e segurança |
 | [[INTEGRACAO_CLAUDE]] | 2.2 | Cérebro Claude + Ollama, organização da pasta, testes reais |
@@ -39,7 +39,7 @@ cd C:\aegis
 .venv\Scripts\python.exe aegis_web.py
 ```
 
-Testes: `.venv\Scripts\python.exe -m unittest discover -s tests -v` (123 testes).
+Testes: `.venv\Scripts\python.exe -m unittest discover -s tests -v` (185 testes).
 
 ## Pendências
 
@@ -48,3 +48,5 @@ Testes: `.venv\Scripts\python.exe -m unittest discover -s tests -v` (123 testes)
 - [x] Testar a voz na janela nativa com o microfone
 - [ ] Abrir o Painel pela engrenagem na janela nativa e testar uma rotina falando ("Sócrates, modo jogo")
 - [ ] Cadastrar um programa pelo botão "Procurar" (seletor nativo de arquivo)
+- [ ] Plugar a webcam, escolhê-la em Painel > Áudio, testar e salvar
+- [ ] Adicionar "Falar o clima", "Falar as notícias" e "Sugestão do momento" na rotina Boas Vindas

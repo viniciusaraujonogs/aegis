@@ -9,7 +9,8 @@
     { "imports": { "three": "/static/vendor/three.module.js" } }
   </script>
 </head>
-<body data-estado="iniciando" data-modo="normal">
+<body data-estado="iniciando" data-modo="normal" data-painel="fechado">
+  <div class="lado-aegis">
   <header class="topo pywebview-drag-region">
     <div class="marca"><span class="marca-sigla">AEGIS</span></div>
     <span id="motor" class="chip" title="Cérebro em uso">—</span>
@@ -21,7 +22,7 @@
       <button id="btn-ouvir" class="icone" title="Ouvir agora (Ctrl+Espaço)" aria-label="Ouvir agora">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12h-2Z"/></svg>
       </button>
-      <button id="btn-painel" class="icone" title="Painel de configuração" aria-label="Painel de configuração">
+      <button id="btn-painel" class="icone" title="Mostrar/ocultar o Painel ao lado" aria-label="Mostrar ou ocultar o Painel" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round"><use href="/static/vendor/tabler/icones.svg#ti-settings"/></svg>
       </button>
       <button id="btn-mini" class="icone" title="Modo mini: só o orbe no topo da tela" aria-label="Modo mini">
@@ -42,6 +43,10 @@
       <li class="vazio">Diga “Sócrates” para começar.</li>
     </ol>
   </section>
+  </div>
+
+  <!-- Painel na mesma janela (carregado só quando aberto pela primeira vez) -->
+  <iframe id="painel-embutido" class="painel-embutido" title="Painel de configuração" hidden></iframe>
 
   <script type="module" src="/static/app.js"></script>
 </body>
