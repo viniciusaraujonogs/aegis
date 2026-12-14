@@ -173,6 +173,91 @@ class Tarefa(_Base):
         return self
 
 
+# ------------------------------------------------------------------ modos de contexto (v3.4)
+ICONES_MODO = ("briefcase", "book", "target", "device-gamepad-2", "bolt", "music", "brain", "device-desktop")
+# frases fixas para sair do modo (nenhum modo ou rotina pode usá-las)
+FRASES_SAIR = ("sair do modo", "modo normal", "voltar ao normal")
+
+
+def _frases_limpas(v):
+    limpas = []
+    for f in v:
+        n = normalizar(f)
+        if len(n) < 3 or len(n) > 60:
+            raise ValueError(f"frase '{f}' deve ter entre 3 e 60 letras")
+        if n not in limpas:
+            limpas.append(n)
+    return limpas
+
+
+class Modo(_Base):
+    """Perfil de ambiente: "Sócrates, modo foco" arruma o PC; "sair do modo" desfaz."""
+    id: str
+    nome: str = Field(min_length=1, max_length=30)
+    icone: Literal[ICONES_MODO] = "bolt"
+    frases: List[str] = Field(min_length=1, max_length=10)
+    abrir: List[str] = Field(default_factory=list, max_length=8)     # programas do catálogo
+    lado_a_lado: bool = True
+    fechar: List[str] = Field(default_factory=list, max_length=8)
+    fechar_ativo: bool = False        # desligado por padrão; ligado, confirma por voz antes
+    volume_sistema: int = Field(-1, ge=-1, le=100)    # -1 = não mexe
+    musica: Literal["manter", "tocar", "pausar"] = "manter"
+    termo: str = Field("", max_length=120)
+    volume_spotify: int = Field(-1, ge=-1, le=100)    # -1 = não mexe
+    avisos: Literal["normais", "discretos", "silenciosos"] = "normais"
+    fala: str = Field("", max_length=200)             # vazio = "Modo X ativado, senhor."
+
+    @field_validator("id")
+    @classmethod
+    def _id(cls, v):
+        if not _RE_ID.match(v):
+            raise ValueError("id inválido (use letras minúsculas, números e hífen)")
+        return v
+
+    @field_validator("frases")
+    @classmethod
+    def _frases(cls, v):
+        limpas = _frases_limpas(v)
+        for f in limpas:
+            if f in FRASES_SAIR:
+                raise ValueError(f"'{f}' é a frase para sair do modo")
+        return limpas
+
+    @model_validator(mode="after")
+    def _coerente(self):
+        if self.musica == "tocar" and not self.termo:
+            raise ValueError("diga o que tocar no Spotify")
+        repetidos = set(self.abrir) & set(self.fechar)
+        if repetidos:
+            raise ValueError(f"o modo abre e fecha o mesmo programa: {', '.join(sorted(repetidos))}")
+        return self
+
+
+def modos_padrao(frases_ocupadas=()):
+    """Os 4 modos de exemplo. Frases já usadas por rotinas ativas ficam de fora."""
+    ocupadas = {normalizar(f) for f in frases_ocupadas}
+    exemplos = [
+        dict(id="trabalho", nome="Trabalho", icone="briefcase", frases=["modo trabalho", "vamos trabalhar"],
+             abrir=["vscode"], musica="tocar", termo="lofi para concentrar", volume_spotify=25,
+             fala="Ambiente de trabalho pronto, senhor."),
+        dict(id="estudo", nome="Estudo", icone="book", frases=["modo estudo", "hora de estudar"],
+             abrir=["chrome"], musica="tocar", termo="música clássica para estudar", volume_spotify=20,
+             avisos="discretos", fala="Bons estudos, senhor."),
+        dict(id="foco", nome="Foco", icone="target", frases=["modo foco", "preciso de foco"],
+             fechar=["whatsapp"], musica="pausar", avisos="silenciosos",
+             fala="Modo foco. Fico em silêncio até o senhor me chamar."),
+        dict(id="jogo", nome="Jogo", icone="device-gamepad-2", frases=["modo jogo", "modo gamer", "vamos jogar"],
+             abrir=["valorant"], lado_a_lado=False, fechar=["vscode", "chrome"], volume_sistema=60,
+             musica="pausar", avisos="silenciosos", fala="Bom jogo, senhor."),
+    ]
+    modos = []
+    for e in exemplos:
+        e["frases"] = [f for f in e["frases"] if f not in ocupadas]
+        if e["frases"]:
+            modos.append(Modo(**e))
+    return modos
+
+
 class Programa(_Base):
     id: str
     nome: str = Field(min_length=1, max_length=40)
@@ -221,11 +306,56 @@ class Audio(_Base):
     saida: str = Field("", max_length=160)
 
 
+# Pastas que nunca podem ser workspace do agente (nem nada dentro delas).
+PASTAS_PROIBIDAS = ("c:\\windows", "c:\\program files", "c:\\program files (x86)",
+                    "c:\\programdata", "c:\\$recycle.bin", "c:\\system volume information")
+
+
 class Agente(_Base):
     motor: Literal["auto", "claude", "ollama"] = "auto"
     esforco: Literal["low", "medium", "high"] = "low"
     computador: bool = True
     max_turnos: int = Field(25, ge=5, le=40)
+    autonomo: bool = True                                   # tarefas de vários passos usam o orquestrador
+    max_passos: int = Field(6, ge=2, le=12)                 # chamadas ao modelo na fase Act
+    timeout_ferramenta: int = Field(60, ge=10, le=300)      # segundos por ferramenta
+    pastas: List[str] = Field(default_factory=list, max_length=10)  # workspaces autorizados
+    pesquisa: bool = True                                   # pesquisa web (custa por busca)
+    max_buscas: int = Field(5, ge=1, le=10)                 # buscas por pesquisa (US$ 0,01 cada)
+    pasta_pesquisas: str = Field("", max_length=260)        # vazio = Documentos\AEGIS\Pesquisas
+    reuso: bool = True                                      # repete de graça o que o Claude já resolveu
+    orcamento_mensal: float = Field(0, ge=0, le=1000)       # US$ por mês; 0 = sem limite
+
+    @field_validator("pasta_pesquisas")
+    @classmethod
+    def _pasta_pesquisas(cls, v):
+        v = (v or "").strip().rstrip("\\/")
+        if not v:
+            return ""
+        return cls._pastas([v])[0]
+
+    @field_validator("pastas")
+    @classmethod
+    def _pastas(cls, v):
+        vistas, saida = set(), []
+        for p in v:
+            p = (p or "").strip().rstrip("\\/")
+            if not p:
+                continue
+            if len(p) > 260:
+                raise ValueError("caminho de pasta muito longo")
+            if not re.match(r"^[A-Za-z]:[\\/]", p + "\\"):
+                raise ValueError(f"use o caminho completo da pasta, com a letra do disco: {p}")
+            if re.fullmatch(r"[A-Za-z]:", p):
+                raise ValueError(f"não autorize um disco inteiro: {p}")
+            baixo = p.lower().replace("/", "\\")
+            for proibida in PASTAS_PROIBIDAS:
+                if baixo == proibida or baixo.startswith(proibida + "\\"):
+                    raise ValueError(f"pasta do sistema não pode ser workspace: {p}")
+            if baixo not in vistas:
+                vistas.add(baixo)
+                saida.append(p)
+        return saida
 
 
 class Config(_Base):
@@ -237,6 +367,22 @@ class Config(_Base):
     programas: List[Programa] = Field(default_factory=list, max_length=50)
     rotinas: List[Rotina] = Field(default_factory=list, max_length=50)
     tarefas: List[Tarefa] = Field(default_factory=list, max_length=50)
+    modos: List[Modo] = Field(default_factory=list, max_length=12)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _modos_de_exemplo(cls, dados):
+        """Configuração sem a seção "modos" (nova ou de antes da v3.4) ganha os 4 exemplos.
+        Uma lista vazia salva pelo usuário continua vazia."""
+        if isinstance(dados, dict) and "modos" not in dados:
+            ocupadas = []
+            for r in dados.get("rotinas") or []:
+                ativa = r.ativa if isinstance(r, Rotina) else (r.get("ativa", True) if isinstance(r, dict) else False)
+                frases = r.frases if isinstance(r, Rotina) else (r.get("frases", []) if isinstance(r, dict) else [])
+                if ativa:
+                    ocupadas += list(frases)
+            dados = {**dados, "modos": modos_padrao(ocupadas)}
+        return dados
 
     @model_validator(mode="after")
     def _coerencia(self):
@@ -261,6 +407,21 @@ class Config(_Base):
                     raise ValueError(f"a frase '{f}' já é usada pela rotina '{frases[f]}'")
                 if r.ativa:
                     frases[f] = r.nome
+        ids = [m.id for m in self.modos]
+        if len(ids) != len(set(ids)):
+            raise ValueError("modo com id repetido")
+        for m in self.modos:
+            for alvo in m.abrir + m.fechar:
+                if alvo not in conhecidos:
+                    raise ValueError(f"modo '{m.nome}': programa '{alvo}' não existe")
+            for f in m.frases:
+                if f in frases and frases[f] != m.nome:
+                    dono = frases[f]
+                    raise ValueError(f"a frase '{f}' já é usada por '{dono}'")
+                frases[f] = m.nome
+        for f in FRASES_SAIR:
+            if f in frases:
+                raise ValueError(f"'{f}' é a frase para sair do modo")
         rotinas = {r.id for r in self.rotinas}
         for t in self.tarefas:
             if t.rotina and t.rotina not in rotinas:
@@ -269,15 +430,10 @@ class Config(_Base):
 
 
 def padrao():
-    """Configuração inicial, com duas rotinas de exemplo desativadas."""
-    return Config(rotinas=[
-        Rotina(id="modo-jogo", nome="Modo jogo", ativa=False, frases=["modo jogo", "hora de jogar"],
-               acoes=[Acao(tipo="fechar_programa", alvo="vscode"), Acao(tipo="abrir_programa", alvo="valorant"),
-                      Acao(tipo="volume", valor=40), Acao(tipo="falar", texto="Bom jogo, senhor.")]),
-        Rotina(id="modo-trabalho", nome="Modo trabalho", ativa=False, frases=["modo trabalho", "hora de trabalhar"],
-               acoes=[Acao(tipo="abrir_programa", alvo="vscode"), Acao(tipo="tocar_musica", termo="lofi para concentrar"),
-                      Acao(tipo="volume", valor=25), Acao(tipo="falar", texto="Ambiente de trabalho pronto, senhor.")]),
-    ])
+    """Configuração inicial. Desde a v3.4 os exemplos são os 4 modos de contexto (Trabalho,
+    Estudo, Foco, Jogo), que substituem as antigas rotinas de exemplo "Modo jogo" e
+    "Modo trabalho" (as mesmas frases, em dobro, dariam conflito)."""
+    return Config()
 
 
 # ------------------------------------------------------------------ leitura e gravação
@@ -356,7 +512,7 @@ def salvar(dados):
     return cfg
 
 
-SECOES = ("ativacao", "voz", "audio", "agente", "programas", "rotinas", "tarefas")
+SECOES = ("ativacao", "voz", "audio", "agente", "programas", "rotinas", "tarefas", "modos")
 
 
 def atualizar_secao(secao, valor):

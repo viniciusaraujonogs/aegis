@@ -115,8 +115,9 @@ def cliente():
     return _cliente
 
 
-def criar_mensagem(**kwargs):
-    """Chamada única à API com os padrões do AEGIS (esforço, cache e fallback)."""
+def criar_mensagem(timeout=None, **kwargs):
+    """Chamada única à API com os padrões do AEGIS (esforço, cache e fallback).
+    timeout (s) troca o limite só desta chamada (a pesquisa web demora mais que 60 s)."""
     params = dict(
         model=MODELO,
         max_tokens=8000,
@@ -125,9 +126,18 @@ def criar_mensagem(**kwargs):
     )
     params.update(kwargs)
     c = cliente()
+    if timeout:
+        c = c.with_options(timeout=float(timeout))
     if MODELO in _MODELOS_COM_FALLBACK:
-        return c.beta.messages.create(betas=[_BETA_FALLBACK], fallbacks="default", **params)
-    return c.messages.create(**params)
+        r = c.beta.messages.create(betas=[_BETA_FALLBACK], fallbacks="default", **params)
+    else:
+        r = c.messages.create(**params)
+    try:
+        from agente import gastos
+        gastos.registrar(r)   # custo estimado do dia (Painel > Agente > Custo e economia)
+    except Exception:
+        pass
+    return r
 
 
 def status():

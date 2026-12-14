@@ -38,19 +38,23 @@ def status_gpu():
         pass
     return "Não foi possível ler os dados da placa de vídeo."
 
+# processos de cada programa da lista permitida (fechar e "já está aberto?")
+PROCESSOS = {
+    "chrome": ["chrome.exe"],
+    "navegador": ["chrome.exe"],
+    "youtube": ["chrome.exe"],
+    "vscode": ["Code.exe"],
+    "valorant": ["VALORANT-Win64-Shipping.exe", "VALORANT.exe"],
+    "lol": ["LeagueClient.exe", "League of Legends.exe"],
+    "cyberpunk": ["Cyberpunk2077.exe"],
+    "whatsapp": ["WhatsApp.exe", "WhatsApp.Root.exe"],
+    "spotify": ["Spotify.exe"],
+}
+
+
 def fechar_programa(nome_programa):
     """Fecha somente programas da lista permitida (nunca um nome arbitrário)."""
-    mapa = {
-        "chrome": ["chrome.exe"],
-        "navegador": ["chrome.exe"],
-        "youtube": ["chrome.exe"],
-        "vscode": ["Code.exe"],
-        "valorant": ["VALORANT-Win64-Shipping.exe", "VALORANT.exe"],
-        "lol": ["LeagueClient.exe", "League of Legends.exe"],
-        "cyberpunk": ["Cyberpunk2077.exe"],
-        "whatsapp": ["WhatsApp.exe", "WhatsApp.Root.exe"],
-        "spotify": ["Spotify.exe"],
-    }
+    mapa = PROCESSOS
     nomes = {"vscode": "VS Code", "whatsapp": "WhatsApp", "lol": "League of Legends",
              "chrome": "O navegador", "navegador": "O navegador", "youtube": "O navegador",
              "valorant": "Valorant", "cyberpunk": "Cyberpunk", "spotify": "Spotify"}

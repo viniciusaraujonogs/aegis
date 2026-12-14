@@ -5,14 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AEGIS OS</title>
   <link rel="stylesheet" href="/static/estilo.css">
+  <link rel="icon" href="/static/icone.png">
   <script type="importmap">
     { "imports": { "three": "/static/vendor/three.module.js" } }
   </script>
 </head>
 <body data-estado="iniciando" data-modo="normal" data-painel="fechado">
+  <!-- seções do Painel: à esquerda do orbe; a seção abre à direita dele -->
+  <nav class="trilho" aria-label="Seções do Painel">
+    <button class="trilho-item" data-secao="inicio" title="Início" aria-label="Início" aria-pressed="false"><svg aria-hidden="true"><use href="/static/vendor/tabler/icones.svg#ti-home"/></svg></button>
+    <button class="trilho-item" data-secao="rotinas" title="Rotinas" aria-label="Rotinas" aria-pressed="false"><svg aria-hidden="true"><use href="/static/vendor/tabler/icones.svg#ti-stack-2"/></svg></button>
+    <button class="trilho-item" data-secao="modos" title="Modos de contexto" aria-label="Modos de contexto" aria-pressed="false"><svg aria-hidden="true"><use href="/static/vendor/tabler/icones.svg#ti-adjustments-horizontal"/></svg></button>
+    <button class="trilho-item" data-secao="tarefas" title="Tarefas agendadas" aria-label="Tarefas agendadas" aria-pressed="false"><svg aria-hidden="true"><use href="/static/vendor/tabler/icones.svg#ti-clock"/></svg></button>
+    <button class="trilho-item" data-secao="ativacao" title="Palavras de ativação" aria-label="Palavras de ativação" aria-pressed="false"><svg aria-hidden="true"><use href="/static/vendor/tabler/icones.svg#ti-microphone"/></svg></button>
+    <button class="trilho-item" data-secao="voz" title="Voz" aria-label="Voz" aria-pressed="false"><svg aria-hidden="true"><use href="/static/vendor/tabler/icones.svg#ti-wave-sine"/></svg></button>
+    <button class="trilho-item" data-secao="audio" title="Dispositivos de áudio" aria-label="Dispositivos de áudio" aria-pressed="false"><svg aria-hidden="true"><use href="/static/vendor/tabler/icones.svg#ti-headphones"/></svg></button>
+    <button class="trilho-item" data-secao="programas" title="Programas" aria-label="Programas" aria-pressed="false"><svg aria-hidden="true"><use href="/static/vendor/tabler/icones.svg#ti-apps"/></svg></button>
+    <button class="trilho-item" data-secao="agente" title="Agente e segurança" aria-label="Agente e segurança" aria-pressed="false"><svg aria-hidden="true"><use href="/static/vendor/tabler/icones.svg#ti-shield"/></svg></button>
+    <button class="trilho-item" data-secao="monitor" title="Monitor do PC" aria-label="Monitor do PC" aria-pressed="false"><svg aria-hidden="true"><use href="/static/vendor/tabler/icones.svg#ti-activity"/></svg></button>
+  </nav>
   <div class="lado-aegis">
   <header class="topo pywebview-drag-region">
-    <div class="marca"><span class="marca-sigla">AEGIS</span></div>
+    <div class="marca"><span id="marca-icone" class="marca-icone" aria-hidden="true"></span><span class="marca-sigla">AEGIS</span></div>
     <span id="motor" class="chip" title="Cérebro em uso">—</span>
     <span id="conexao" class="ponto off" title="Conexão com o núcleo"></span>
     <div class="acoes">
@@ -35,6 +49,7 @@
     <canvas id="orbe" aria-hidden="true"></canvas>
     <div class="orbe-reserva" aria-hidden="true"></div>
     <p id="estado" class="estado" role="status">Inicializando</p>
+    <p id="modo-ativo" class="modo-ativo" hidden title="Modo de contexto ativo. Diga “sair do modo” para desfazer."></p>
   </main>
 
   <section class="painel" aria-label="Comandos executados">

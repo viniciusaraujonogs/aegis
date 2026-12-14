@@ -1,12 +1,92 @@
 ---
 projeto: AEGIS
-atualizado: 2026-12-12
+atualizado: 2026-12-13
 tags: [aegis, versoes, changelog]
 ---
 
 # Histórico de versões do AEGIS
 
 Da mais nova para a mais antiga. Voltar ao [[AEGIS - Início]].
+
+## v3.4 (em andamento, 13/12/2026): agente autônomo, etapas 1 a 4
+Documentação: [[AGENTE_AUTONOMO]]
+- **Orquestrador Plan -> Act -> Verify -> Report** (pacote `agente/`). Pedidos de vários passos
+  ("pesquise e compare", "e depois", "relatório"...) viram um plano em JSON validado (objetivo,
+  passos, confirmação, critérios de aceite), são executados com limite de passos e de tempo por
+  ferramenta, conferidos contra os critérios (com evidência do registro das ferramentas) e relatados
+  em até três frases. Um ciclo de correção se algo faltar. Pedidos simples seguem como antes.
+- Confirmação por voz forçada pelo código quando o plano usa ferramenta sensível ou o pedido fala em
+  apagar, enviar, pagar, comprar, instalar...; sem confirmação, nada roda. ESC / orbe interrompe.
+- **Memória local** em SQLite (`~/.aegis/memoria.db`, fora do repositório): pendências,
+  preferências e registro de cada entrega (passos, tokens, custo estimado). Novas ferramentas do
+  Claude: lembrar, ver_pendencias, concluir_pendencia, guardar_preferencia.
+- Painel, aba Agente: liga/desliga das tarefas autônomas, máximo de passos e tempo por ferramenta.
+- **Workspace** (etapa 3): o agente lê, cria, organiza e roda diagnósticos (git status, git diff,
+  git log, testes) só nas pastas autorizadas no Painel. Bloqueia travessia com "..", junções que
+  saem da pasta, caminhos de rede, arquivos de segredo (.env, chaves, tokens), criação de
+  executáveis/scripts (.bat, .ps1, .js...) e escrita em .git/.venv. Sobrescrever e apagar pedem
+  confirmação por voz e guardam cópia em `~/.aegis/backups` (apagar nunca é definitivo).
+- Correção: a API aceita no máximo 20 ferramentas `strict`; com o workspace o AEGIS passava disso
+  (erro 400 também no agente normal). Ferramentas sem argumentos críticos deixaram de ser strict.
+- Testes reais: tarefa de 2 ferramentas em 16,7 s (~US$ 0,05); workspace com tentativa de prompt
+  injection num arquivo, ignorada, em 29,6 s (~US$ 0,08).
+- **Pesquisa web** (etapa 4): `pesquisar_web` roda num "leitor em quarentena", uma chamada separada
+  do Claude que só tem busca e leitura de página (nada que aja no PC). O texto passa pelo
+  **detector de prompt injection** (`agente/sanitizar.py`: ordens pt/en, troca de papel, tags de
+  sistema falsas, caracteres invisíveis, scripts, imagens de vazamento), também aplicado a
+  `ler_pagina` e, só como aviso, a arquivos do workspace. `salvar_pesquisa` grava o comparativo em
+  Documentos\AEGIS\Pesquisas e recusa links que não vieram das buscas (fonte inventada).
+  Painel: liga/desliga, buscas por pesquisa (1 a 10) e pasta dos relatórios. Custo das buscas
+  (US$ 0,01 cada) entra no custo da tarefa.
+- Teste real: comparativo Raspberry Pi 5 x Orange Pi 5 com 12 fontes conferidas, 84,6 s, 4 buscas,
+  ~US$ 0,43. 295 testes.
+- Relatório de QA em BDD gerado da execução real: `relatorios/gerar_relatorio_qa.py`.
+- **Identidade visual nova** (aprovada pelo usuário em 13/12/2026): fundo marfim #FFFFF0, texto
+  café #2B1A10 e estados em tons terrosos (terracota aguardando, vinho ouvindo, ocre pensando,
+  oliva falando). O orbe de partículas (Three.js) deu lugar ao **Núcleo gravitacional**
+  (`web/nucleo.js`, SVG animado): esfera de vidro lilás #E0C4DF com núcleo escuro, anel de luz,
+  disco de partículas e dois elétrons; cor e velocidade mudam com o estado e o núcleo pulsa
+  com a voz. Fontes embutidas (OFL, conferidas pelo SHA no repositório google/fonts): Cinzel
+  nos títulos, EB Garamond na fala do Sócrates e Source Sans 3 na interface
+  (`web/identidade.css`, `web/vendor/fontes`). Ícone do app em `web/icone.ico` (16 a 256 px).
+- **Persona Sócrates** (`agente/persona.py`): Sócrates é a voz que conversa e o AEGIS é o
+  sistema. Calmo, humilde e honesto sobre o que não sabe; direto em pedidos de ação; em dúvidas
+  e decisões faz uma pergunta que esclarece antes de opinar (método socrático); só cita frases
+  amplamente atribuídas a Sócrates. O mesmo texto vale para o Claude, o Ollama (versão curta) e o
+  classificador local, sempre antes das regras de segurança. Nova saudação: "AEGIS online.
+  Sócrates à sua disposição, senhor."
+- **Custo: memória reutilizável e orçamento** (`agente/reuso.py`, `agente/gastos.py`): o que o
+  Claude resolve fica guardado no PC (memoria.db). Pedido igual (inclusive com outra conjugação)
+  é repetido sem chamar o Claude; pergunta parecida vai para o Ollama com a resposta do Claude
+  como exemplo. Só guarda perguntas de conhecimento que não dependem do momento (nada de hora,
+  preços, clima, notícias, "meu/minha") e ações seguras (abrir, tocar, pesquisar imagem);
+  ações só se repetem com as mesmas palavras. Respostas valem 30 dias, ações 180. Todo gasto da
+  API é registrado por dia; Painel > Agente mostra gasto de hoje e do mês, economia e o
+  orçamento mensal (ao estourar, usa só o Ollama até o mês seguinte).
+- Teste real: pergunta ao Claude US$ 0,024 em 8 s; repetição US$ 0 em 0 s; paráfrase pelo
+  Ollama US$ 0 em ~1 s com o modelo carregado (168 s na primeira carga do modelo). 332 testes.
+- **Ajustes visuais:** a coluna do AEGIS não invade mais o Painel; ícone do app com fundo
+  verde-oliva; a janela principal voltou ao orbe de partículas (agora em tons terrosos).
+- **Modos de contexto** (`aegis_modos.py`, aba "Modos" do Painel): "Sócrates, modo foco"
+  arruma o PC; "sair do modo" desfaz. Vêm 4 exemplos (Trabalho, Estudo, Foco, Jogo), que
+  substituem as rotinas de exemplo "Modo jogo/Modo trabalho" em instalações novas. Cada modo:
+  abre programas (lado a lado), fecha o que atrapalha (desligado por padrão; ligado, pergunta
+  por voz), volume do Windows (`aegis_volume.py`, API do Windows via ctypes), música e volume
+  do Spotify, e avisos do AEGIS (normais, discretos: sem "Sim, senhor?" e lembretes só na
+  tela; silenciosos: também pula tarefas agendadas e conta quais ao sair). Sair volta volumes,
+  para a música que o modo tocou, retoma a que ele pausou e oferece fechar só o que o modo
+  abriu. Ativar e sair rodam sem a API; o agente também tem a ferramenta `modo_contexto`.
+  Etiqueta "Modo X" no canto do orbe. Ícones novos do Tabler v3.55.0 (SHA conferido). 363 testes.
+- **Tema escuro com neon** (a pedido): fundo preto na janela e no Painel; ícone do app em
+  fundo preto com órbita vermelha, órbita azul e núcleo verde, com brilho; orbe de
+  partículas em neon (verde aguardando, vermelho ouvindo, azul pensando, ciano falando).
+  Textos e ícones claros, com contraste de leitura folgado. As fontes (Cinzel, EB Garamond,
+  Source Sans 3) continuam.
+- **Cores por estado e trilho de seções:** aguardando mostra as três cores juntas (traços
+  externos vermelhos, pontilhado azul, orbe central verde; rótulo em degradê); ouvindo tudo
+  verde, pensando tudo azul, falando tudo vermelho. Os ícones das seções do Painel ficam num
+  trilho à esquerda do orbe; a seção abre à direita dele (clicar de novo no ícone fecha).
+  Fade curto ao abrir, fechar e trocar de seção (desligado se o Windows pedir menos animação).
 
 ## v3.3 (12/12/2026): escolha de microfone/saída e Monitor do PC
 Documentação: [[PAINEL_CONFIGURACAO]]

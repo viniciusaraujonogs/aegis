@@ -2,12 +2,20 @@
 // e mudam de cor conforme o estado. Código original do projeto AEGIS.
 import * as THREE from "three";
 
+// v3.4: neon sobre o fundo preto. Cada parte do orbe tem a sua cor:
+// aneis = traços externos, pontos = pontilhado, nucleo = orbe central.
+// Aguardando mostra as três cores juntas; nos outros estados o orbe inteiro fica de uma cor.
+const VERMELHO = new THREE.Color("#FF3B5C");
+const AZUL = new THREE.Color("#3DA5FF");
+const VERDE = new THREE.Color("#2BFF88");
+const CINZA = new THREE.Color("#8A95A5");
+const uma = (c) => ({ aneis: c, pontos: c, nucleo: c });
 const CORES = {
-  iniciando: new THREE.Color("#64748b"),
-  dormindo: new THREE.Color("#00ffcc"),
-  ouvindo: new THREE.Color("#ff3366"),
-  pensando: new THREE.Color("#fbbf24"),
-  falando: new THREE.Color("#38bdf8"),
+  iniciando: uma(CINZA),
+  dormindo: { aneis: VERMELHO, pontos: AZUL, nucleo: VERDE },   // aguardando
+  ouvindo: uma(VERDE),
+  pensando: uma(AZUL),
+  falando: uma(VERMELHO),
 };
 // agitação base, velocidade de rotação e "respiração" de cada estado
 const PERFIL = {
@@ -70,7 +78,8 @@ export function criarOrbe(canvas) {
     uTempo: { value: 0 },
     uNivel: { value: 0 },
     uAgit: { value: 0.08 },
-    uCor: { value: CORES.iniciando.clone() },
+    uCor: { value: CORES.iniciando.pontos.clone() },
+    uCorN: { value: CORES.iniciando.nucleo.clone() },
     uEscala: { value: renderer.getPixelRatio() },
   };
   const matPontos = new THREE.ShaderMaterial({
@@ -121,12 +130,12 @@ export function criarOrbe(canvas) {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uCor; uniform float uNivel;
+      uniform vec3 uCorN; uniform float uNivel;
       varying vec3 vN, vV;
       void main() {
         float f = pow(1.0 - max(dot(vN, vV), 0.0), 2.4);
         float centro = pow(max(dot(vN, vV), 0.0), 6.0) * (0.10 + uNivel * 0.5);
-        gl_FragColor = vec4(uCor, f * 0.55 + centro);
+        gl_FragColor = vec4(uCorN, f * 0.55 + centro);
       }`,
   });
   const nucleo = new THREE.Mesh(new THREE.SphereGeometry(0.62, 48, 48), matNucleo);
@@ -145,7 +154,7 @@ export function criarOrbe(canvas) {
         pts.push(new THREE.Vector3(Math.cos(a1) * raio, Math.sin(a1) * raio, 0));
       }
     });
-    const mat = new THREE.LineBasicMaterial({ color: CORES.iniciando.clone(), transparent: true, opacity: opacidade, blending: THREE.AdditiveBlending });
+    const mat = new THREE.LineBasicMaterial({ color: CORES.iniciando.aneis.clone(), transparent: true, opacity: opacidade, blending: THREE.AdditiveBlending });
     const linhas = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), mat);
     linhas.rotation.x = inclinacao;
     linhas.userData.vel = velocidade;
@@ -162,7 +171,8 @@ export function criarOrbe(canvas) {
   let estado = "iniciando";
   let nivelAlvo = 0;
   let nivel = 0;
-  const corAlvo = CORES.iniciando.clone();
+  const alvoCor = { ...CORES.iniciando };
+  const corAneis = CORES.iniciando.aneis.clone();
   const perfil = { ...PERFIL.iniciando };
   const relogio = new THREE.Clock();
   const reduzir = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -198,7 +208,10 @@ export function criarOrbe(canvas) {
     }
     nivel += (entrada - nivel) * Math.min(1, dt * (entrada > nivel ? 18 : 6));
 
-    uniforms.uCor.value.lerp(corAlvo, Math.min(1, dt * 4));
+    const kc = Math.min(1, dt * 4);
+    uniforms.uCor.value.lerp(alvoCor.pontos, kc);
+    uniforms.uCorN.value.lerp(alvoCor.nucleo, kc);
+    corAneis.lerp(alvoCor.aneis, kc);
     uniforms.uTempo.value = reduzir ? 0 : t;
     uniforms.uNivel.value = nivel;
     uniforms.uAgit.value = perfil.agit;
@@ -212,7 +225,7 @@ export function criarOrbe(canvas) {
         a.rotation.z += dt * a.userData.vel * (estado === "pensando" ? 3 : 1);
       });
     }
-    aneis.forEach((a) => a.material.color.copy(uniforms.uCor.value));
+    aneis.forEach((a) => a.material.color.copy(corAneis));
 
     renderer.render(cena, camera);
     requestAnimationFrame(quadro);
@@ -222,7 +235,7 @@ export function criarOrbe(canvas) {
   return {
     definirEstado(novo) {
       estado = novo;
-      corAlvo.copy(CORES[novo] || CORES.dormindo);
+      Object.assign(alvoCor, CORES[novo] || CORES.dormindo);
     },
     definirNivel(v) {
       nivelAlvo = Math.max(0, Math.min(1, v * 1.6)); // fala normal fica ~0.3-0.6

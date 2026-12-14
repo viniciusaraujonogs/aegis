@@ -126,6 +126,12 @@ def _origem_permitida(ws):
     return origem in (None, f"http://{HOST}:{PORTA}", f"http://localhost:{PORTA}")
 
 
+def _modo_ativo():
+    import aegis_modos
+    e = aegis_modos.ativo()
+    return {"id": e["id"], "nome": e["nome"]} if e else None
+
+
 @app.websocket("/ws")
 async def websocket(ws: WebSocket):
     if ws.query_params.get("token") != TOKEN or not _origem_permitida(ws):
@@ -136,7 +142,7 @@ async def websocket(ws: WebSocket):
     await ws.send_text(json.dumps({
         "tipo": "inicial", "estado": ponte.estado, "historico": list(ponte.historico),
         "motor": _descricao_motor(), "nucleo": ponte.nucleo is not None,
-        "ativacao": _palavra_ativacao(),
+        "ativacao": _palavra_ativacao(), "modo": _modo_ativo(),
     }, ensure_ascii=False))
     try:
         while True:
@@ -197,7 +203,7 @@ def _esperar_servidor(timeout=15):
     return False
 
 
-TAMANHO_NORMAL = (440, 680)       # só o orbe e os comandos
+TAMANHO_NORMAL = (496, 680)       # trilho de seções + orbe e comandos
 TAMANHO_COM_PAINEL = (1340, 760)  # orbe + Painel lado a lado (padrão)
 TAMANHO_MINI = 132
 
@@ -231,6 +237,12 @@ class ApiJanelas:
         import webview
         r = self._normal.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=False,
                                       file_types=("Programas (*.exe)",))
+        return r[0] if r else ""
+
+    def escolher_pasta(self):
+        """Seletor de pasta nativo para autorizar um workspace do agente."""
+        import webview
+        r = self._normal.create_file_dialog(webview.FileDialog.FOLDER, allow_multiple=False)
         return r[0] if r else ""
 
 

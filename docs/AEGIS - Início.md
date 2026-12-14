@@ -39,7 +39,7 @@ cd C:\aegis
 .venv\Scripts\python.exe aegis_web.py
 ```
 
-Testes: `.venv\Scripts\python.exe -m unittest discover -s tests -v` (185 testes).
+Testes: `.venv\Scripts\python.exe -m unittest discover -s tests -v` (363 testes).
 
 ## Pendências
 
