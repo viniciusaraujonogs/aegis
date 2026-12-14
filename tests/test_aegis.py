@@ -6,6 +6,8 @@ Testes automáticos do AEGIS — rodam sem microfone, sem GPU e SEM gastar API
 """
 import os as _os, tempfile as _tempfile
 _os.environ.setdefault("AEGIS_CONFIG_DIR", _tempfile.mkdtemp(prefix="aegis-teste-"))  # nunca toca a config real
+# nem a memória real: sem isto os testes do agente somavam gastos falsos em ~/.aegis/memoria.db
+_os.environ.setdefault("AEGIS_MEMORIA_DB", _os.path.join(_tempfile.mkdtemp(prefix="aegis-memoria-"), "m.db"))
 
 import os
 import sys
@@ -86,6 +88,11 @@ class TestSchemaClaude(unittest.TestCase):
 
 # ---------------------------------------------------------------- configuração do motor
 class TestMotor(unittest.TestCase):
+    def test_testes_nao_gravam_na_memoria_real(self):
+        from agente import memoria
+        real = os.path.join(os.path.expanduser("~"), ".aegis", "memoria.db")
+        self.assertNotEqual(os.path.normcase(os.path.abspath(memoria.caminho())), os.path.normcase(real))
+
     def test_modo_ollama_nunca_usa_nuvem(self):
         with mock.patch.object(aegis_claude, "MOTOR", "ollama"):
             self.assertFalse(aegis_claude.disponivel())

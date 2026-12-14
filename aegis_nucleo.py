@@ -45,15 +45,12 @@ def _registrar_dlls_nvidia():
 _registrar_dlls_nvidia()
 
 import numpy as np
+
 from faster_whisper import WhisperModel
 import vosk
 import edge_tts
 import vlc
 
-try:
-    import winsound
-except ImportError:  # fora do Windows
-    winsound = None
 
 import aegis_agente as motor
 import aegis_acoes
@@ -92,6 +89,13 @@ def aprovou(resposta):
     if re.search(r"\b(nao|negativo|cancela|cancelar|para|pare|espera)\b", resposta):
         return False
     return bool(re.search(r"\b(sim|pode|confirmo|confirma|autorizo|claro|positivo|manda|vai)\b", resposta))
+
+
+
+def _saudacao():
+    """Fala de abertura, na voz da persona (Sócrates, a voz do AEGIS)."""
+    from agente import persona
+    return persona.SAUDACAO
 
 
 class Nucleo:
@@ -148,6 +152,21 @@ class Nucleo:
     def testar_rotina(self, rotina_id):
         self.pedidos.put(("rotina", rotina_id))
 
+    def modo(self, acao, modo_id=""):
+        """Painel: ativar/sair de um modo (roda na thread de áudio, com confirmação por voz)."""
+        self.pedidos.put(("modo", acao, modo_id))
+
+    def _executar_modo(self, acao, modo_id):
+        import aegis_modos
+        m = next((x for x in aegis_config.obter().modos if x.id == modo_id), None)
+        if acao == "ativar" and not m:
+            self.log(f"Modo '{modo_id}' não existe.", "aviso")
+            return
+        self.emitir(tipo="voce", texto=f"(modo) {m.nome if acao == 'ativar' else 'sair do modo'}")
+        self.status("pensando")
+        fala = aegis_modos.executar(acao, m, lambda x: self.log(x, "detalhe"))
+        self._falar_bloqueante(fala)
+
     def exemplo_voz(self, voz):
         """voz: aegis_config.Voz (ainda não salva) para ouvir antes de salvar."""
         self.pedidos.put(("exemplo_voz", "Olá, senhor. Esta é a minha voz com essa configuração.", voz))
@@ -170,7 +189,19 @@ class Nucleo:
         t = next((x for x in aegis_config.obter().tarefas if x.id == tarefa_id), None)
         if not t:
             return
+        import aegis_modos
+        avisos = aegis_modos.avisos()
+        if avisos == "silenciosos":
+            aegis_modos.registrar_pulada(t.nome)
+            self.log(f"Tarefa agendada pulada pelo modo ativo: {t.nome}", "aviso")
+            return
         self.log(f"Tarefa agendada: {t.nome}", "sistema")
+        if t.falar and avisos == "discretos":
+            # modo discreto: o lembrete aparece na tela, sem voz
+            self.log(f"Lembrete: {t.falar}", "aviso")
+            if t.rotina:
+                self._executar_rotina(t.rotina)
+            return
         if t.rotina:
             self._executar_rotina(t.rotina)
         if t.falar:
@@ -179,9 +210,14 @@ class Nucleo:
 
     def parar_agente(self):
         """Interrompe o agente de computador imediatamente (chamado pela interface)."""
-        import aegis_computador
-        aegis_computador.parar.set()
-        self.log("Agente de computador: parada solicitada.", "aviso")
+        from agente import orquestrador
+        orquestrador.PARAR.set()
+        try:
+            import aegis_computador
+            aegis_computador.parar.set()
+        except Exception:
+            pass
+        self.log("Agente: parada solicitada.", "aviso")
 
     def encerrar(self):
         self.encerrando = True
@@ -217,12 +253,21 @@ class Nucleo:
 
             self.pronto = True
             self.log("Sistemas prontos!", "ok")
-            self.emitir(tipo="fala", texto="Sistemas online. Como posso ajudar, senhor?")
+            self.emitir(tipo="fala", texto=_saudacao())
             self.loop_audio()
         except Exception as e:
             self.log(f"Erro ao iniciar: {type(e).__name__}: {e}", "erro")
 
     def _ligar_agente_computador(self):
+        from agente import orquestrador
+        from agente import workspace
+        import aegis_modos
+        motor.CONFIRMAR = self._confirmar_por_voz
+        workspace.CONFIRMAR = self._confirmar_por_voz
+        aegis_modos.CONFIRMAR = self._confirmar_por_voz
+        aegis_modos.AO_MUDAR = lambda e: self.emitir(
+            tipo="modo", modo=({"id": e["id"], "nome": e["nome"]} if e else None))
+        orquestrador.AO_MUDAR = lambda ativo: self.emitir(tipo="agente", ativo=bool(ativo))
         try:
             import aegis_computador
         except Exception as e:  # fora do Windows, por exemplo
@@ -235,12 +280,7 @@ class Nucleo:
     def _confirmar_por_voz(self, acao):
         """Pergunta por voz se o agente pode executar uma ação sensível. Silêncio = não."""
         self._falar_bloqueante(f"Confirma, senhor? {acao}. Diga sim ou não.")
-        self.status("ouvindo")
-        if winsound:
-            try:
-                winsound.Beep(1500, 150)
-            except Exception:
-                pass
+        self.status("ouvindo")   # sem bipe (v3.4): o orbe verde indica que está ouvindo
         self._esvaziar_fila()
         captura = dict(CAPTURA, espera_fala=8.0, max_total=6.0)
         audio = aegis_audio.coletar_fala(self._obter_bloco, self._limiar(), **captura)
@@ -351,6 +391,8 @@ class Nucleo:
                         self._executar_rotina(pedido[1])
                     elif pedido[0] == "tarefa":
                         self._executar_tarefa(pedido[1])
+                    elif pedido[0] == "modo":
+                        self._executar_modo(pedido[1], pedido[2])
                     self._voltar_a_dormir(rec)
                     continue
 
@@ -417,17 +459,13 @@ class Nucleo:
 
     # ---------- uma conversa por voz (pode encadear respostas) ----------
     def _conversa(self, saudar=True):
-        if saudar:
+        import aegis_modos
+        if saudar and aegis_modos.avisos() == "normais":  # modos discretos/silenciosos: só o orbe verde
             self._falar_bloqueante("Sim, senhor?")
 
         for _ in range(MAX_ENCADEADAS):
-            self.status("ouvindo")
-            if winsound:
-                try:
-                    winsound.Beep(2000, 150)
-                except Exception:
-                    pass
-            self._esvaziar_fila()  # descarta o próprio bipe/eco
+            self.status("ouvindo")   # sem bipe (v3.4): o orbe verde indica que está ouvindo
+            self._esvaziar_fila()  # descarta o eco da própria fala
 
             audio = aegis_audio.coletar_fala(self._obter_bloco, self._limiar(), **CAPTURA)
             if audio is None:

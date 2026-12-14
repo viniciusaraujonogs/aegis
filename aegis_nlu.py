@@ -234,7 +234,9 @@ PROMPT_NLU = (
     "Você classifica pedidos de voz do Vinícius para o assistente AEGIS. "
     "Responda SOMENTE com o JSON pedido. Idioma: português do Brasil, sem palavras em inglês.\n"
     "Campos: acao (uma da lista), alvo (nome do programa ou URL, senão vazio), "
-    "termo (texto de busca, senão vazio), resposta (só para acao=conversa: no máximo 2 frases).\n"
+    "termo (texto de busca, senão vazio), resposta (só para acao=conversa: no máximo 2 frases, "
+    "na voz de Sócrates, a voz do AEGIS: calmo, humilde, direto, tratando o usuário por senhor; "
+    "não invente citações).\n"
     f"Programas válidos para alvo: {', '.join(APPS)}.\n"
     "Regras:\n"
     "- YouTube (pesquisar/abrir/tocar) = abrir_youtube. Nunca abrir_site.\n"
@@ -355,6 +357,13 @@ def processar(texto, log, executar_tag, extras=None, agente_web=None, site_permi
     if rotina:
         log(f"NLU[rotina]: {rotina.id}")
         return aegis_rotinas.executar(rotina, log)
+    # 1b) Modos de contexto (v3.4): ativar, sair, qual está ativo (local, sem API)
+    import aegis_modos
+    modo = aegis_modos.casar(texto)
+    if modo:
+        acao, m = modo
+        log(f"NLU[modo]: {acao}{' ' + m.id if m else ''}")
+        return aegis_modos.executar(acao, m, log)
     # 2) Programas cadastrados no Painel
     prog = _programa_cadastrado(texto)
     if prog:

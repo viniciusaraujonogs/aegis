@@ -131,6 +131,24 @@ class TestRotina(Base):
         self.assertIn("noticias", tipos)
         self.assertIn("sugestao", tipos)
 
+    def test_bloquear_tela(self):
+        """A ação chama o bloqueio do Windows (Win+L) e não exige nenhum campo."""
+        import aegis_acoes
+        self.assertEqual({a["tipo"]: a for a in aegis_config.CATALOGO_ACOES}["bloquear_tela"]["campo"], "")
+        r = aegis_config.Rotina(id="dormir", nome="Hora de dormir", frases=["hora de dormir"], acoes=[
+            {"tipo": "falar", "texto": "Boa noite, senhor."}, {"tipo": "bloquear_tela"}])
+        user32 = mock.Mock()
+        user32.LockWorkStation.return_value = 1
+        with mock.patch("ctypes.windll", mock.Mock(user32=user32)):
+            fala = aegis_rotinas.executar(r, log=lambda *_: None, cfg=aegis_config.Config())
+            self.assertEqual(aegis_acoes.bloquear_tela(), "Tela bloqueada.")
+        self.assertEqual(user32.LockWorkStation.call_count, 2)
+        self.assertEqual(fala, "Boa noite, senhor.")      # o bloqueio não vira fala
+        user32.LockWorkStation.return_value = 0               # o Windows recusou
+        with mock.patch("ctypes.windll", mock.Mock(user32=user32)):
+            with self.assertRaises(OSError):
+                aegis_acoes.bloquear_tela()
+
 
 if __name__ == "__main__":
     unittest.main()

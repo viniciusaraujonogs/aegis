@@ -1,7 +1,7 @@
 ---
 projeto: AEGIS
 versao: "2.2 → 3.2"
-atualizado: 2026-12-12
+atualizado: 2026-12-14
 tags: [aegis, documentacao, v2-2]
 ---
 
@@ -42,7 +42,7 @@ Tudo o que foi baixado para a nova interface e para o Claude passou por estas ve
   regra de só usar versões com pelo menos 7 dias de publicadas.
 - A integridade **SHA-512 do pacote baixado bate com a publicada pelo npm**
   (`sha512-ngGMQcduaI9os/6Y…NKZkg==`). O pacote foi aberto numa pasta separada e vazia.
-- Só **38 ícones** foram copiados (mais 5 na v3.3, do mesmo pacote verificado: fone, atividade, alto-falante, temperatura, banco de dados), para um único arquivo `web/vendor/tabler/icones.svg`, guardando
+- Só **38 ícones** foram copiados (mais 5 na v3.3, do mesmo pacote verificado: fone, atividade, alto-falante, temperatura, banco de dados; e o cadeado `lock` na v3.4, baixado do repositório oficial na tag v3.55.0, com o SHA do arquivo conferido contra o da API do GitHub), para um único arquivo `web/vendor/tabler/icones.svg`, guardando
   **apenas as formas geométricas** (path, circle, rect, line…): nenhum script ou atributo extra
   passa. Há um teste que garante que o arquivo não tem `<script>`, `onload` nem links.
 - Licença MIT em `web/vendor/tabler/LICENSE`. Nada é carregado da internet.

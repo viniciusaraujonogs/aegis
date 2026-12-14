@@ -332,6 +332,15 @@ def volume(porcento):
     return f"Volume em {p} por cento."
 
 
+def estado():
+    """{"tocando": bool, "volume": int|None} do player, ou None sem player ativo (modos usam
+    para desfazer: voltar o volume e retomar a música que estava tocando)."""
+    r = _api("GET", "/me/player")
+    if not r:
+        return None
+    return {"tocando": bool(r.get("is_playing")), "volume": (r.get("device") or {}).get("volume_percent")}
+
+
 def tocando_agora():
     r = _api("GET", "/me/player/currently-playing")
     if not r or not r.get("item"):

@@ -9,3 +9,5 @@ modelos/
 config/
 # memórias de conversa ficam só no PC
 aegis_memory*.json
+# registros do lançador sem terminal (têm os pedidos feitos ao AEGIS)
+logs/

@@ -120,6 +120,26 @@ def testar_rotina(rotina_id: str):
     return {"ok": True}
 
 
+@api.get("/modos/ativo")
+def modo_ativo():
+    import aegis_modos
+    return {"ativo": aegis_modos.ativo()}
+
+
+@api.post("/modos/{modo_id}/ativar")
+def ativar_modo(modo_id: str):
+    if not any(m.id == modo_id for m in aegis_config.obter().modos):
+        raise HTTPException(404, "modo não encontrado (salve antes de ativar)")
+    _nucleo().modo("ativar", modo_id)
+    return {"ok": True}
+
+
+@api.post("/modos/sair")
+def sair_modo():
+    _nucleo().modo("sair")
+    return {"ok": True}
+
+
 @api.post("/voz/exemplo")
 async def exemplo_voz(request: Request):
     try:
@@ -171,6 +191,18 @@ def testar_saida(dados: _Microfone):
     n = _nucleo()
     n.exemplo_saida(dados.nome)
     return {"ok": True}
+
+
+@api.get("/gastos")
+def gastos_resumo():
+    from agente import gastos, reuso
+    return {**gastos.resumo(), **reuso.contar()}
+
+
+@api.post("/reuso/limpar")
+def reuso_limpar():
+    from agente import reuso
+    return {"apagados": reuso.esquecer_tudo()}
 
 
 @api.get("/sistema")

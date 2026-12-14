@@ -36,8 +36,12 @@ class PastaTemporaria(unittest.TestCase):
         aegis_config.ARQUIVO = os.path.join(self.pasta, "aegis.json")
         aegis_config._cache.update(cfg=None, mtime=None)
         aegis_config.AVISOS.clear()
+        # estes testes são de rotinas: sem os modos de exemplo (v3.4), que usam "modo jogo"
+        self._sem_modos = mock.patch.object(aegis_config, "modos_padrao", lambda *a: [])
+        self._sem_modos.start()
 
     def tearDown(self):
+        self._sem_modos.stop()
         aegis_config.PASTA, aegis_config.ARQUIVO = self._antes
         aegis_config._cache.update(cfg=None, mtime=None)
         aegis_config.AVISOS.clear()

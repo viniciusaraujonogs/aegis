@@ -74,11 +74,13 @@ const estado = {
   catalogo: null,
   vozes: null,
   proximos: {},
+  modoAtivo: null,      // {id, nome, desde, ...} do modo de contexto ligado agora
 };
 
 const SECOES = {
   inicio: { titulo: "Início", sub: "Visão geral do AEGIS", chave: null },
   rotinas: { titulo: "Rotinas", sub: "Sequências de ações disparadas por uma frase", chave: "rotinas" },
+  modos: { titulo: "Modos", sub: "Perfis de ambiente: “modo foco” arruma o PC; “sair do modo” desfaz", chave: "modos" },
   tarefas: { titulo: "Tarefas agendadas", sub: "Rotinas ou avisos em horários marcados", chave: "tarefas" },
   ativacao: { titulo: "Palavras de ativação", sub: "O que você fala para o AEGIS começar a ouvir", chave: "ativacao" },
   voz: { titulo: "Voz", sub: "Como o AEGIS fala e quão sensível é o microfone", chave: "voz" },
@@ -128,12 +130,26 @@ function irPara(secao) {
   $("#titulo").textContent = SECOES[secao].titulo;
   $("#subtitulo").textContent = SECOES[secao].sub;
   history.replaceState(null, "", `#${secao}`);
-  render();
+  trocarComFade(() => { render(); if (secao === "modos") lerModoAtivo(); });
+}
+
+// troca de seção com fade curto (sai 120 ms, entra 180 ms); sem animação se o sistema pedir
+const SEM_MOVIMENTO = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+function trocarComFade(fn) {
+  const corpo = $("#corpo");
+  if (SEM_MOVIMENTO || !corpo.childElementCount) return fn();
+  corpo.classList.add("saindo");
+  setTimeout(() => {
+    fn();
+    corpo.classList.remove("saindo");
+    corpo.classList.add("entrando");
+    requestAnimationFrame(() => requestAnimationFrame(() => corpo.classList.remove("entrando")));
+  }, 120);
 }
 
 function render() {
   const corpo = $("#corpo");
-  const fn = { inicio: telaInicio, rotinas: telaRotinas, tarefas: telaTarefas, ativacao: telaAtivacao,
+  const fn = { inicio: telaInicio, rotinas: telaRotinas, modos: telaModos, tarefas: telaTarefas, ativacao: telaAtivacao,
                voz: telaVoz, audio: telaAudio, monitor: telaMonitor, programas: telaProgramas,
                agente: telaAgente }[estado.secao];
   corpo.replaceChildren(fn());
@@ -323,6 +339,146 @@ function editorRotina(r, rotinas) {
           r.acoes.push({ tipo, alvo: "", termo: tipo === "clima" ? "São Paulo, SP" : "", valor: 50, texto: "", url: "", segundos: 1 });
           redesenhar();
         }, { ic: "plus" }))));
+}
+
+// ------------------------------------------------------------------ tela: modos (v3.4)
+const AVISOS_MODO = {
+  normais: ["Normais", "O AEGIS fala como sempre."],
+  discretos: ["Discretos", "Sem “Sim, senhor?” ao acordar (o orbe fica verde); lembretes agendados aparecem só na tela."],
+  silenciosos: ["Silenciosos", "Como discretos, e as tarefas agendadas são puladas. Ao sair, ele conta quais pulou."],
+};
+const ICONES_MODO = { briefcase: "Pasta", book: "Livro", target: "Alvo", "device-gamepad-2": "Controle",
+                      bolt: "Raio", music: "Música", brain: "Cérebro", "device-desktop": "Monitor" };
+
+async function lerModoAtivo() {
+  try { estado.modoAtivo = (await api("GET", "/modos/ativo")).ativo; } catch { estado.modoAtivo = null; }
+  const faixa = document.getElementById("faixa-modo");
+  if (faixa) faixa.replaceWith(faixaModo());
+}
+
+function faixaModo() {
+  const m = estado.modoAtivo;
+  const sair = botao("Sair do modo", async () => {
+    try { await api("POST", "/modos/sair"); avisar("Saindo do modo no AEGIS"); }
+    catch (e) { avisar(e.message, "pendente"); }
+  }, { ic: "x" });
+  return h("div", { id: "faixa-modo", class: `faixa-modo ${m ? "ligada" : ""}` },
+    m ? [icone("adjustments-horizontal"), h("span", {}, h("strong", {}, `Modo ${m.nome}`), ` ativo desde ${String(m.desde || "").slice(11, 16)}`), sair]
+      : [icone("adjustments-horizontal"), h("span", { class: "suave" }, "Nenhum modo ativo. Diga, por exemplo, “Sócrates, modo foco”.")]);
+}
+
+function telaModos() {
+  const modos = estado.rascunho;
+  if (!estado.selecionado && modos.length) estado.selecionado = modos[0].id;
+  const atual = modos.find((m) => m.id === estado.selecionado);
+  const novo = () => {
+    const id = slug("Novo modo", modos.map((m) => m.id));
+    modos.push({ id, nome: "Novo modo", icone: "bolt", frases: [], abrir: [], lado_a_lado: true, fechar: [],
+                 fechar_ativo: false, volume_sistema: -1, musica: "manter", termo: "", volume_spotify: -1,
+                 avisos: "normais", fala: "" });
+    estado.selecionado = id;
+    marcarSujo(); render();
+  };
+  const lista = h("div", { class: "lista" },
+    h("div", { class: "lista-topo" }, `${modos.length} modo(s)`, botao("", novo, { classe: "icone", ic: "plus", titulo: "Novo modo" })),
+    modos.length
+      ? modos.map((m) => h("button", { class: `linha-lista ${m.id === estado.selecionado ? "ativo" : ""}`, type: "button",
+          onclick: () => { estado.selecionado = m.id; render(); } },
+          icone(m.icone),
+          h("div", {}, h("div", { class: "nome" }, m.nome, estado.modoAtivo?.id === m.id ? h("span", { class: "selo" }, "ativo") : null),
+            h("div", { class: "meta" }, `“${m.frases[0] || "sem frase"}” · avisos ${AVISOS_MODO[m.avisos][0].toLowerCase()}`))))
+      : h("div", { class: "vazio" }, icone("adjustments-horizontal"), h("div", {}, "Crie seu primeiro modo"),
+          h("p", { class: "dica" }, "Ex.: “modo foco” pausa a música e silencia os avisos.")));
+  return h("div", {}, faixaModo(),
+    h("div", { class: "mestre-detalhe" }, lista, atual ? editorModo(atual, modos) : h("div")));
+}
+
+// pílulas liga/desliga para escolher programas
+function escolhaProgramas(lista, rotulo, bloqueados = []) {
+  return h("div", { class: "pilulas", role: "group", "aria-label": rotulo },
+    todosProgramas().map((p) => {
+      const ligado = lista.includes(p.id);
+      const travado = bloqueados.includes(p.id);
+      return h("button", { type: "button", class: "pilula", "aria-pressed": String(ligado), disabled: travado,
+        title: travado ? "Já está na outra lista" : null,
+        onclick: () => { ligado ? lista.splice(lista.indexOf(p.id), 1) : lista.push(p.id); marcarSujo(); render(); } },
+        ligado ? icone("check") : null, p.nome);
+    }));
+}
+
+// volume opcional: -1 = "não mexe"
+function volumeOpcional(m, campo, rotulo, padrao) {
+  const ligado = m[campo] >= 0;
+  return h("div", { class: "linha" },
+    chave(ligado, (e) => { m[campo] = e.target.checked ? padrao : -1; marcarSujo(); render(); }, rotulo),
+    h("span", { style: "min-width:150px" }, rotulo),
+    ligado
+      ? [h("input", { type: "range", min: 0, max: 100, step: 5, value: m[campo], class: "cresce", "aria-label": rotulo,
+          oninput: (e) => { m[campo] = Number(e.target.value); e.target.nextSibling.textContent = `${m[campo]}%`; marcarSujo(); } }),
+         h("span", { class: "etiqueta" }, `${m[campo]}%`)]
+      : h("span", { class: "dica", style: "margin:0" }, "não mexe"));
+}
+
+function editorModo(m, modos) {
+  const redesenhar = () => { marcarSujo(); render(); };
+  const ativoAgora = estado.modoAtivo?.id === m.id;
+  return h("div", { class: "cartao" },
+    h("div", { class: "linha" },
+      h("select", { "aria-label": "Ícone do modo", class: "seletor-icone",
+        onchange: (e) => { m.icone = e.target.value; redesenhar(); } },
+        Object.entries(ICONES_MODO).map(([i, r]) => h("option", { value: i, selected: i === m.icone }, r))),
+      h("span", { class: "previa-icone" }, icone(m.icone)),
+      h("input", { class: "cresce", value: m.nome, "aria-label": "Nome do modo", maxlength: 30,
+        oninput: (e) => { m.nome = e.target.value; marcarSujo(); } }),
+      botao(ativoAgora ? "Ativo" : "Ativar agora", async () => {
+        if (estado.sujo) return avisar("Salve antes de ativar", "pendente");
+        try { await api("POST", `/modos/${m.id}/ativar`); avisar("Ativando no AEGIS"); }
+        catch (e) { avisar(e.message, "pendente"); }
+      }, { ic: "player-play" }),
+      botao("", () => {
+        if (!confirm(`Excluir o modo “${m.nome}”?`)) return;
+        modos.splice(modos.indexOf(m), 1); estado.selecionado = null; redesenhar();
+      }, { classe: "icone perigo", ic: "trash", titulo: "Excluir modo" })),
+    h("div", { class: "bloco" }, h("h2", {}, "Frases que ativam"),
+      editorFrases(m.frases, "nova frase + Enter", redesenhar),
+      h("p", { class: "dica" }, "Diga “Sócrates” e a frase. Para desfazer: “Sócrates, sair do modo”.")),
+    h("div", { class: "bloco" }, h("h2", {}, "Programas"),
+      h("p", { class: "rotulo-campo" }, "Abrir ao ativar"),
+      escolhaProgramas(m.abrir, "Programas para abrir", m.fechar),
+      m.abrir.length >= 2
+        ? h("div", { class: "linha", style: "margin-top:8px" },
+            chave(m.lado_a_lado, (e) => { m.lado_a_lado = e.target.checked; marcarSujo(); }, "Janelas lado a lado"),
+            h("span", {}, "Janelas lado a lado"), h("span", { class: "dica", style: "margin:0" }, "jogos ficam de fora"))
+        : null,
+      h("p", { class: "rotulo-campo" }, "Fechar o que atrapalha"),
+      h("div", { class: "linha" },
+        chave(m.fechar_ativo, (e) => { m.fechar_ativo = e.target.checked; redesenhar(); }, "Fechar programas ao ativar"),
+        h("span", {}, m.fechar_ativo ? "Ligado: pergunto por voz antes de fechar" : "Desligado: não fecho nada")),
+      m.fechar_ativo ? escolhaProgramas(m.fechar, "Programas para fechar", m.abrir) : null,
+      h("p", { class: "dica" }, "Ao sair do modo, ofereço fechar só o que o próprio modo abriu, nunca o que já estava aberto.")),
+    h("div", { class: "bloco" }, h("h2", {}, "Som e música"),
+      volumeOpcional(m, "volume_sistema", "Volume do Windows", 50),
+      h("div", { class: "linha", style: "margin-top:8px" },
+        h("span", { style: "min-width:196px" }, "Spotify"),
+        h("select", { "aria-label": "O que fazer com a música", onchange: (e) => { m.musica = e.target.value; redesenhar(); } },
+          [["manter", "Deixar como está"], ["tocar", "Tocar"], ["pausar", "Pausar"]].map(([v, r]) => h("option", { value: v, selected: v === m.musica }, r))),
+        m.musica === "tocar"
+          ? h("input", { class: "cresce", value: m.termo, placeholder: "lofi para concentrar", maxlength: 120, "aria-label": "O que tocar",
+              oninput: (e) => { m.termo = e.target.value; marcarSujo(); } })
+          : null),
+      h("div", { style: "margin-top:8px" }, volumeOpcional(m, "volume_spotify", "Volume do Spotify", 30)),
+      h("p", { class: "dica" }, "Ao sair, o volume volta ao que era, a música que o modo tocou para e a que ele pausou continua.")),
+    h("div", { class: "bloco" }, h("h2", {}, "Avisos do AEGIS"),
+      h("div", { class: "opcoes-avisos", role: "radiogroup", "aria-label": "Avisos do AEGIS" },
+        Object.entries(AVISOS_MODO).map(([v, [rot, desc]]) =>
+          h("label", { class: `opcao-aviso ${m.avisos === v ? "marcada" : ""}` },
+            h("input", { type: "radio", name: `avisos-${m.id}`, value: v, checked: m.avisos === v,
+              onchange: () => { m.avisos = v; redesenhar(); } }),
+            h("strong", {}, rot), h("span", { class: "dica", style: "margin:0" }, desc)))),
+      h("p", { class: "dica" }, "Respostas ao que o senhor pede são sempre faladas.")),
+    h("div", { class: "bloco" }, h("h2", {}, "Frase ao ativar"),
+      h("input", { value: m.fala, placeholder: `Modo ${m.nome} ativado, senhor.`, maxlength: 200, style: "width:100%",
+        "aria-label": "Frase ao ativar", oninput: (e) => { m.fala = e.target.value; marcarSujo(); } })));
 }
 
 // ------------------------------------------------------------------ tela: tarefas
@@ -710,7 +866,94 @@ function telaAgente() {
       h("div", { class: "bloco" },
         h("label", { class: "campo" }, h("span", {}, "Máximo de rodadas por tarefa: ", h("b", { id: "leitura-turnos" }, a.max_turnos)),
           h("input", { type: "range", min: 5, max: 40, step: 1, value: a.max_turnos,
-            oninput: (e) => { a.max_turnos = Number(e.target.value); $("#leitura-turnos").textContent = a.max_turnos; marcarSujo(); } })))));
+            oninput: (e) => { a.max_turnos = Number(e.target.value); $("#leitura-turnos").textContent = a.max_turnos; marcarSujo(); } })))),
+    h("div", { class: "cartao" },
+      h("div", { class: "linha" }, h("div", { class: "cresce" }, h("h2", { style: "margin:0" }, "Tarefas autônomas"),
+        h("p", { class: "dica" }, "Pedidos de vários passos viram um plano, são executados, conferidos contra critérios de aceite e relatados. Planos com ação sensível pedem confirmação por voz.")),
+        chave(a.autonomo, (e) => { a.autonomo = e.target.checked; marcarSujo(); }, "Tarefas autônomas ligadas")),
+      h("div", { class: "bloco" },
+        h("label", { class: "campo" }, h("span", {}, "Máximo de passos por tarefa: ", h("b", { id: "leitura-passos" }, a.max_passos)),
+          h("input", { type: "range", min: 2, max: 12, step: 1, value: a.max_passos,
+            oninput: (e) => { a.max_passos = Number(e.target.value); $("#leitura-passos").textContent = a.max_passos; marcarSujo(); } })),
+        h("label", { class: "campo" }, h("span", {}, "Tempo máximo por ferramenta: ", h("b", { id: "leitura-timeout" }, a.timeout_ferramenta + " s")),
+          h("input", { type: "range", min: 10, max: 300, step: 10, value: a.timeout_ferramenta,
+            oninput: (e) => { a.timeout_ferramenta = Number(e.target.value); $("#leitura-timeout").textContent = a.timeout_ferramenta + " s"; marcarSujo(); } })))),
+    cartaoPastas(a),
+    h("div", { class: "cartao" },
+      h("div", { class: "linha" }, h("div", { class: "cresce" }, h("h2", { style: "margin:0" }, "Pesquisa na web"),
+        h("p", { class: "dica" }, "Pesquisa em várias fontes e salva comparativos em Markdown com os links conferidos. Cada busca custa cerca de 1 centavo de dólar, mais a leitura das páginas.")),
+        chave(a.pesquisa, (e) => { a.pesquisa = e.target.checked; marcarSujo(); }, "Pesquisa na web ligada")),
+      h("div", { class: "bloco" },
+        h("label", { class: "campo" }, h("span", {}, "Máximo de buscas por pesquisa: ", h("b", { id: "leitura-buscas" }, a.max_buscas)),
+          h("input", { type: "range", min: 1, max: 10, step: 1, value: a.max_buscas,
+            oninput: (e) => { a.max_buscas = Number(e.target.value); $("#leitura-buscas").textContent = a.max_buscas; marcarSujo(); } })),
+        h("label", { class: "campo" }, h("span", {}, "Pasta dos relatórios (vazio = Documentos\\AEGIS\\Pesquisas)"),
+          h("input", { value: a.pasta_pesquisas || "", placeholder: "Documentos\\AEGIS\\Pesquisas",
+            oninput: (e) => { a.pasta_pesquisas = e.target.value; marcarSujo(); } })))),
+    cartaoCusto(a));
+}
+
+function cartaoCusto(a) {
+  const usd = (v) => "US$ " + Number(v || 0).toFixed(2).replace(".", ",");
+  const valores = h("div", { class: "grade", style: "margin-top:12px" }, h("p", { class: "dica" }, "Carregando…"));
+  const metrica = (rotulo, valor, detalhe) => h("div", { class: "metrica", style: "cursor:default" },
+    h("div", { class: "rotulo" }, rotulo), h("div", { class: "valor" }, valor), h("div", { class: "detalhe" }, detalhe));
+  const carregar = async () => {
+    try {
+      const g = await api("GET", "/gastos");
+      valores.replaceChildren(
+        metrica("Gasto hoje", usd(g.hoje_usd), `${g.chamadas_hoje} chamada(s) ao Claude`),
+        metrica("Gasto no mês", usd(g.mes_usd), a.orcamento_mensal ? `orçamento ${usd(a.orcamento_mensal)}` : "sem limite"),
+        metrica("Economia no mês", usd(g.economia_mes_usd), `${g.reusos_mes} pedido(s) sem chamar o Claude`),
+        metrica("Memória de reuso", String(g.guardados), `respostas e ações guardadas`));
+    } catch (e) {
+      valores.replaceChildren(h("p", { class: "dica" }, "Não consegui ler os gastos: " + e.message));
+    }
+  };
+  carregar();
+  const rotuloOrc = () => (a.orcamento_mensal ? usd(a.orcamento_mensal) : "sem limite");
+  return h("div", { class: "cartao" },
+    h("div", { class: "linha" }, h("div", { class: "cresce" }, h("h2", { style: "margin:0" }, "Custo e economia"),
+      h("p", { class: "dica" }, "Pedidos que o Claude já resolveu são repetidos de graça (ações simples e perguntas que não dependem do momento). Perguntas parecidas vão para o Ollama, com a resposta do Claude como exemplo. Valores estimados; a fatura da Anthropic é a referência.")),
+      chave(a.reuso, (e) => { a.reuso = e.target.checked; marcarSujo(); }, "Reuso ligado")),
+    valores,
+    h("div", { class: "bloco" },
+      h("label", { class: "campo" }, h("span", {}, "Orçamento mensal do Claude: ", h("b", { id: "leitura-orcamento" }, rotuloOrc())),
+        h("input", { type: "range", min: 0, max: 100, step: 1, value: a.orcamento_mensal || 0,
+          oninput: (e) => { a.orcamento_mensal = Number(e.target.value); $("#leitura-orcamento").textContent = rotuloOrc(); marcarSujo(); } })),
+      h("p", { class: "dica" }, "Ao chegar no orçamento, o AEGIS usa só o Ollama até o mês seguinte. 0 = sem limite.")),
+    h("div", { class: "bloco linha" },
+      h("button", { class: "botao", onclick: carregar }, "Atualizar"),
+      h("button", { class: "botao perigo", onclick: async () => {
+        if (!confirm("Apagar todas as respostas e ações guardadas para reuso?")) return;
+        await api("POST", "/reuso/limpar"); carregar();
+      } }, "Limpar memória de reuso")));
+}
+
+function cartaoPastas(a) {
+  a.pastas = a.pastas || [];
+  const entrada = h("input", { class: "cresce", placeholder: "C:\\Users\\voce\\Projetos\\meu-projeto", "aria-label": "Caminho da pasta" });
+  const adicionar = (c) => {
+    c = (c || "").trim();
+    if (!c) return;
+    if (a.pastas.some((p) => p.toLowerCase() === c.toLowerCase())) return;
+    if (a.pastas.length >= 10) return mostrarErros([{ mensagem: "Máximo de 10 pastas." }]);
+    a.pastas.push(c); marcarSujo(); render();
+  };
+  const nativo = apiNativa();
+  const procurar = nativo?.escolher_pasta
+    ? botao("Procurar", async () => { const c = await nativo.escolher_pasta(); if (c) adicionar(c); }, { ic: "folder" })
+    : null;
+  return h("div", { class: "cartao" },
+    h("h2", {}, "Pastas autorizadas (workspace)"),
+    h("p", { class: "dica" }, "O agente só lê, cria, organiza e roda diagnósticos (git status, testes) dentro destas pastas. Sobrescrever ou apagar pede confirmação por voz e guarda cópia. Arquivos de senha, chave ou token nunca são lidos."),
+    a.pastas.length
+      ? h("div", { class: "lista" }, a.pastas.map((p, i) => h("div", { class: "linha" },
+          h("span", { class: "cresce", style: "word-break:break-all" }, p),
+          botao("", () => { a.pastas.splice(i, 1); marcarSujo(); render(); }, { classe: "icone fantasma", ic: "trash", titulo: `Remover ${p}` }))))
+      : h("p", { class: "suave" }, "Nenhuma pasta autorizada: as ferramentas de arquivo ficam desligadas."),
+    h("div", { class: "linha", style: "margin-top:8px" }, entrada, procurar,
+      botao("Adicionar", () => adicionar(entrada.value), { ic: "plus" })));
 }
 
 // ------------------------------------------------------------------ conexão ao vivo (estado do AEGIS)
@@ -725,6 +968,7 @@ function conectar() {
       if (b) b.style.width = `${Math.min(100, Math.round(ev.valor * 100))}%`;
       return;
     }
+    if (ev.tipo === "modo") { lerModoAtivo(); return; }
     // outra janela (ou uma tarefa "uma vez") mudou a configuração: atualiza se não houver edição em curso
     if (ev.tipo === "config" && !estado.sujo) {
       const r = await api("GET", "/config");
@@ -737,6 +981,10 @@ function conectar() {
 }
 
 // ------------------------------------------------------------------ início
+// dentro da janela do AEGIS: o trilho de seções fica à esquerda do orbe, não aqui
+if (new URLSearchParams(location.search).get("embutido") === "1") document.body.classList.add("embutido");
+window.aegisIrPara = (secao) => { if (SECOES[secao] && secao !== estado.secao) irPara(secao); };
+
 async function iniciar() {
   document.querySelectorAll(".item").forEach((b) => b.addEventListener("click", () => irPara(b.dataset.secao)));
   $("#btn-salvar").addEventListener("click", salvar);

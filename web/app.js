@@ -1,5 +1,6 @@
 // AEGIS — interface compacta: orbe + lista de comandos executados (v3.1)
 import { criarOrbe } from "./orbe.js";
+import { criarNucleo } from "./nucleo.js";  // só o ícone do topo
 
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -18,6 +19,7 @@ const MAX_COMANDOS = 80;
 
 const orbe = criarOrbe($("#orbe"));
 if (!orbe) document.body.classList.add("sem-webgl");
+criarNucleo($("#marca-icone"), { forma: "quadrado", animar: false, inicial: "dormindo", fases: [0.6, 0.3] });
 
 const api = () => window.pywebview?.api; // existe só dentro da janela nativa
 
@@ -78,6 +80,13 @@ function etiquetaDe(texto) {
 }
 
 // ---------------------------------------------------------------- eventos
+// modo de contexto ativo (Trabalho, Foco...): etiqueta no canto do orbe
+function mostrarModo(modo) {
+  const el = $("#modo-ativo");
+  el.hidden = !modo;
+  el.textContent = modo ? `Modo ${modo.nome}` : "";
+}
+
 function tratar(ev) {
   switch (ev.tipo) {
     case "inicial":
@@ -92,6 +101,7 @@ function tratar(ev) {
         $("#comandos").append(li);
       }
       definirEstado(ev.estado);
+      mostrarModo(ev.modo);
       if (ev.motor) {
         $("#motor").textContent = `${ev.motor.nome} · ${ev.motor.modelo}`;
         $("#motor").title = ev.motor.local ? "Rodando 100% local" : "Rodando na nuvem (Anthropic)";
@@ -108,6 +118,9 @@ function tratar(ev) {
         if (vazio) vazio.textContent = `Diga “${ev.ativacao}” para começar.`;
       }
       if (ev.motor) $("#motor").textContent = `${ev.motor.nome} · ${ev.motor.modelo}`;
+      break;
+    case "modo":
+      mostrarModo(ev.modo);
       break;
     case "agente":
       document.body.dataset.agente = ev.ativo ? "1" : "0";
@@ -157,17 +170,67 @@ function enviar(obj) {
 // ---------------------------------------------------------------- controles
 $("#btn-ouvir").addEventListener("click", () => enviar({ acao: "ouvir" }));
 $("#btn-parar").addEventListener("click", () => enviar({ acao: "parar_agente" }));
-// Painel na mesma janela, ao lado do orbe. A escolha (aberto/fechado) fica lembrada.
+// Painel na mesma janela, à direita do orbe; as seções ficam no trilho à esquerda do orbe.
+// Abrir e fechar têm um fade curto. A escolha (aberto/fechado) fica lembrada.
 const CHAVE_PAINEL = "aegis.painel";
-function mostrarPainel(aberto, { ajustarJanela = true } = {}) {
+const SEM_MOVIMENTO = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const FADE_MS = SEM_MOVIMENTO ? 0 : 220;
+let secaoAtual = "inicio";
+let fadeTimer = null;
+
+function marcarTrilho() {
+  const aberto = document.body.dataset.painel === "aberto";
+  document.querySelectorAll(".trilho-item").forEach((b) => {
+    const ativo = aberto && b.dataset.secao === secaoAtual;
+    b.classList.toggle("ativo", ativo);
+    b.setAttribute("aria-pressed", String(ativo));
+  });
+}
+
+function mostrarPainel(aberto, { ajustarJanela = true, secao = null } = {}) {
   const quadro = $("#painel-embutido");
-  if (aberto && !quadro.getAttribute("src")) quadro.src = `/painel?token=${encodeURIComponent(token)}`;
-  quadro.hidden = !aberto;
+  if (secao) secaoAtual = secao;
+  clearTimeout(fadeTimer);
+  if (aberto) {
+    if (!quadro.getAttribute("src")) quadro.src = `/painel?token=${encodeURIComponent(token)}&embutido=1#${secaoAtual}`;
+    if (ajustarJanela && document.body.dataset.painel !== "aberto") api()?.ajustar_largura?.(true);  // alarga antes do fade
+    quadro.hidden = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => quadro.classList.add("visivel")));
+  } else {
+    quadro.classList.remove("visivel");
+    fadeTimer = setTimeout(() => {
+      quadro.hidden = true;
+      if (ajustarJanela) api()?.ajustar_largura?.(false);   // estreita depois do fade
+    }, FADE_MS);
+  }
   document.body.dataset.painel = aberto ? "aberto" : "fechado";
   $("#btn-painel").setAttribute("aria-pressed", String(aberto));
   try { localStorage.setItem(CHAVE_PAINEL, aberto ? "1" : "0"); } catch { /* sem armazenamento */ }
-  if (ajustarJanela) api()?.ajustar_largura?.(aberto);  // janela nativa: alarga ou estreita
+  marcarTrilho();
 }
+
+// pede ao Painel (mesma origem) para trocar de seção; ele pode recusar se houver edição não salva
+function irParaSecao(secao) {
+  const p = $("#painel-embutido").contentWindow?.aegisIrPara;
+  if (p) {
+    p(secao);
+    secaoAtual = $("#painel-embutido").contentWindow.aegisPainel?.secao || secao;
+  } else {
+    secaoAtual = secao;
+  }
+  marcarTrilho();
+}
+
+document.querySelectorAll(".trilho-item").forEach((b) => b.addEventListener("click", () => {
+  const aberto = document.body.dataset.painel === "aberto";
+  if (aberto && b.dataset.secao === secaoAtual) return mostrarPainel(false);   // mesmo ícone: fecha
+  if (!aberto) {
+    irParaSecao(b.dataset.secao);
+    mostrarPainel(true);
+  } else {
+    irParaSecao(b.dataset.secao);
+  }
+}));
 $("#btn-painel").addEventListener("click", () => mostrarPainel(document.body.dataset.painel !== "aberto"));
 if (MODO === "normal") {
   let salvo = null;

@@ -1,0 +1,22 @@
+/* AEGIS · identidade visual (v3.4): marfim, tons terrosos e lilás só no ícone.
+   Fontes embutidas (licença OFL, em vendor/fontes), baixadas do repositório google/fonts
+   e conferidas pelo SHA do git. */
+@font-face { font-family: "Cinzel"; src: url("/static/vendor/fontes/Cinzel.ttf") format("truetype"); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: "EB Garamond"; src: url("/static/vendor/fontes/EBGaramond.ttf") format("truetype"); font-weight: 400 800; font-display: swap; }
+@font-face { font-family: "Source Sans 3"; src: url("/static/vendor/fontes/SourceSans3.ttf") format("truetype"); font-weight: 200 900; font-display: swap; }
+:root {
+  --marfim: #FFFFF0;
+  --cafe: #2B1A10;
+  --terracota: #A23E1B;
+  --vinho: #7A1F2B;
+  --ocre: #B07A14;        /* só formas (3,7:1); em texto use --ocre-texto */
+  --ocre-texto: #8A5E0C;
+  --oliva: #55601E;
+  --musgo: #3F5B33;
+  --lilas: #E0C4DF;
+  --lilas-forte: #B897B6;
+  --titulo: "Cinzel", Georgia, "Times New Roman", serif;   /* títulos e o nome do Sócrates */
+  --voz: "EB Garamond", Georgia, serif;                   /* a fala do Sócrates */
+  --sans: "Source Sans 3", "Segoe UI", system-ui, sans-serif; /* o sistema AEGIS */
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+}

@@ -126,6 +126,12 @@ def _origem_permitida(ws):
     return origem in (None, f"http://{HOST}:{PORTA}", f"http://localhost:{PORTA}")
 
 
+def _modo_ativo():
+    import aegis_modos
+    e = aegis_modos.ativo()
+    return {"id": e["id"], "nome": e["nome"]} if e else None
+
+
 @app.websocket("/ws")
 async def websocket(ws: WebSocket):
     if ws.query_params.get("token") != TOKEN or not _origem_permitida(ws):
@@ -136,7 +142,7 @@ async def websocket(ws: WebSocket):
     await ws.send_text(json.dumps({
         "tipo": "inicial", "estado": ponte.estado, "historico": list(ponte.historico),
         "motor": _descricao_motor(), "nucleo": ponte.nucleo is not None,
-        "ativacao": _palavra_ativacao(),
+        "ativacao": _palavra_ativacao(), "modo": _modo_ativo(),
     }, ensure_ascii=False))
     try:
         while True:
@@ -197,7 +203,7 @@ def _esperar_servidor(timeout=15):
     return False
 
 
-TAMANHO_NORMAL = (440, 680)       # só o orbe e os comandos
+TAMANHO_NORMAL = (496, 680)       # trilho de seções + orbe e comandos
 TAMANHO_COM_PAINEL = (1340, 760)  # orbe + Painel lado a lado (padrão)
 TAMANHO_MINI = 132
 
@@ -208,6 +214,23 @@ class ApiJanelas:
     def __init__(self):
         self._normal = None
         self._mini = None
+        self._maximizada = False   # atualizado pelos eventos da janela (maximizar/restaurar)
+        self._alargou = False      # a engrenagem alargou a janela e deve devolver o tamanho
+
+    def _ao_maximizar(self):
+        self._maximizada = True
+        self._alargou = False
+
+    def _ao_restaurar(self):
+        self._maximizada = False
+
+    def _esta_maximizada(self):
+        if self._maximizada:
+            return True
+        try:   # Windows (WinForms): confere o estado real, caso algum evento tenha se perdido
+            return str(self._normal.native.WindowState) == "Maximized"
+        except Exception:
+            return False
 
     def mini(self):
         self._normal.hide()
@@ -219,18 +242,36 @@ class ApiJanelas:
         self._normal.restore()
 
     def ajustar_largura(self, com_painel):
-        """Engrenagem: alarga a janela para o Painel ao lado, ou volta ao tamanho compacto."""
-        w, h = TAMANHO_COM_PAINEL if com_painel else TAMANHO_NORMAL
+        """Engrenagem: alarga a janela para o Painel ao lado, ou volta ao tamanho compacto.
+
+        Maximizada (ou já larga o bastante) a janela fica como está: só o layout muda. Antes,
+        o resize tirava a janela da tela cheia a cada clique na engrenagem.
+        """
         try:
-            self._normal.resize(w, h)
+            if self._esta_maximizada():
+                return
+            if com_painel:
+                if self._normal.width >= TAMANHO_COM_PAINEL[0]:
+                    return
+                self._normal.resize(*TAMANHO_COM_PAINEL)
+                self._alargou = True
+            elif self._alargou:
+                self._normal.resize(*TAMANHO_NORMAL)
+                self._alargou = False
         except Exception:
-            pass  # maximizada ou fechando: o layout se ajusta sozinho
+            pass  # fechando: o layout se ajusta sozinho
 
     def escolher_exe(self):
         """Seletor de arquivo nativo para cadastrar um programa (.exe)."""
         import webview
         r = self._normal.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=False,
                                       file_types=("Programas (*.exe)",))
+        return r[0] if r else ""
+
+    def escolher_pasta(self):
+        """Seletor de pasta nativo para autorizar um workspace do agente."""
+        import webview
+        r = self._normal.create_file_dialog(webview.FileDialog.FOLDER, allow_multiple=False)
         return r[0] if r else ""
 
 
@@ -244,6 +285,7 @@ def _abrir_janelas(url):
     api._normal = webview.create_window(
         "AEGIS OS", url, width=TAMANHO_COM_PAINEL[0], height=TAMANHO_COM_PAINEL[1],
         min_size=(360, 520), background_color="#05070d", js_api=api)
+    api._alargou = True   # nasce no tamanho com Painel; pode voltar ao compacto se ele estiver fechado
 
     # janela mini: sem borda, sempre por cima, centralizada no topo da tela
     try:
@@ -257,6 +299,8 @@ def _abrir_janelas(url):
 
     # fechar a janela principal encerra o AEGIS (a mini, escondida, não segura o processo)
     api._normal.events.closed += lambda: os._exit(0)
+    api._normal.events.maximized += api._ao_maximizar
+    api._normal.events.restored += api._ao_restaurar
     webview.start()
 
 
