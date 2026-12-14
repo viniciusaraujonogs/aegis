@@ -238,13 +238,34 @@ class TestJanelaUnica(unittest.TestCase):
         import aegis_web
         from unittest import mock
         api = aegis_web.ApiJanelas()
-        api._normal = mock.Mock()
+        api._normal = mock.Mock(width=aegis_web.TAMANHO_NORMAL[0])
+        api._normal.native.WindowState = "Normal"
         api.ajustar_largura(True)
         api._normal.resize.assert_called_with(*aegis_web.TAMANHO_COM_PAINEL)
         api.ajustar_largura(False)
         api._normal.resize.assert_called_with(*aegis_web.TAMANHO_NORMAL)
         api._normal.resize.side_effect = RuntimeError("fechando")
         api.ajustar_largura(True)  # não propaga erro
+
+    def test_maximizada_nao_muda_de_tamanho(self):
+        """v3.4: a engrenagem não tira a janela da tela cheia (nem encolhe uma janela que o usuário alargou)."""
+        import aegis_web
+        from unittest import mock
+        api = aegis_web.ApiJanelas()
+        api._normal = mock.Mock(width=1920)
+        api._normal.native.WindowState = "Normal"
+        api._ao_maximizar()
+        api.ajustar_largura(True)
+        api.ajustar_largura(False)
+        api._normal.resize.assert_not_called()
+        api._normal.native.WindowState = "Maximized"     # evento perdido: confere o estado real
+        api._ao_restaurar()
+        api.ajustar_largura(False)
+        api._normal.resize.assert_not_called()
+        api._normal.native.WindowState = "Normal"       # restaurada, mas já larga: só o layout muda
+        api.ajustar_largura(True)
+        api.ajustar_largura(False)
+        api._normal.resize.assert_not_called()
 
     def test_index_tem_painel_embutido(self):
         import os

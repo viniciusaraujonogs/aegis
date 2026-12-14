@@ -53,7 +53,7 @@ class _Base(BaseModel):
 # ------------------------------------------------------------------ catálogo de ações
 TIPOS_ACAO = ("abrir_programa", "fechar_programa", "tocar_musica", "tocar_navegador", "volume",
               "pausar_musica", "continuar_musica", "proxima_musica", "parar_musica", "falar",
-              "abrir_site", "esperar", "clima", "noticias", "sugestao")
+              "abrir_site", "esperar", "clima", "noticias", "sugestao", "bloquear_tela")
 
 CATALOGO_ACOES = [
     # tipo, rótulo, ícone, campo que a ação usa ("" = nenhum)
@@ -73,6 +73,8 @@ CATALOGO_ACOES = [
     {"tipo": "clima", "rotulo": "Falar o clima", "icone": "temperature", "campo": "cidade"},
     {"tipo": "noticias", "rotulo": "Falar as notícias (G1)", "icone": "info-circle", "campo": ""},
     {"tipo": "sugestao", "rotulo": "Sugestão do momento", "icone": "bolt", "campo": ""},
+    # v3.4: o mesmo que Win+L (a música e a voz continuam tocando com a tela bloqueada)
+    {"tipo": "bloquear_tela", "rotulo": "Bloquear a tela (Win+L)", "icone": "lock", "campo": ""},
 ]
 
 

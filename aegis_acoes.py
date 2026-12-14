@@ -87,6 +87,14 @@ PROGRAMAS = {
 }
 
 
+def bloquear_tela():
+    """Bloqueia a sessão do Windows, como Win+L. Não desliga nem encerra nada."""
+    import ctypes
+    if not ctypes.windll.user32.LockWorkStation():
+        raise OSError("o Windows recusou o bloqueio da tela")
+    return "Tela bloqueada."
+
+
 def abrir_programa(nome_programa):
     """Abre somente programas da lista permitida (nunca um comando arbitrário)."""
     chave = nome_programa.lower().strip()

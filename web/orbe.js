@@ -2,20 +2,24 @@
 // e mudam de cor conforme o estado. Código original do projeto AEGIS.
 import * as THREE from "three";
 
-// v3.4: neon sobre o fundo preto. Cada parte do orbe tem a sua cor:
+// v3.4: branco neon sobre o fundo preto (mais visível que as cores puras).
 // aneis = traços externos, pontos = pontilhado, nucleo = orbe central.
-// Aguardando mostra as três cores juntas; nos outros estados o orbe inteiro fica de uma cor.
-const VERMELHO = new THREE.Color("#FF3B5C");
-const AZUL = new THREE.Color("#3DA5FF");
-const VERDE = new THREE.Color("#2BFF88");
-const CINZA = new THREE.Color("#8A95A5");
+// Cada estado só puxa o branco para um tom: aguardando branco puro, ouvindo
+// esverdeado, pensando azulado, falando avermelhado. O nome do estado segue escrito
+// abaixo do orbe, então ninguém depende só da cor.
+const BRANCO = new THREE.Color("#FFFFFF");
+const GELO = new THREE.Color("#E4EEFF");
+const BRANCO_VERDE = new THREE.Color("#D9FFE9");
+const BRANCO_AZUL = new THREE.Color("#D6E9FF");
+const BRANCO_VERMELHO = new THREE.Color("#FFDCE3");
+const CINZA = new THREE.Color("#A9B2C0");
 const uma = (c) => ({ aneis: c, pontos: c, nucleo: c });
 const CORES = {
   iniciando: uma(CINZA),
-  dormindo: { aneis: VERMELHO, pontos: AZUL, nucleo: VERDE },   // aguardando
-  ouvindo: uma(VERDE),
-  pensando: uma(AZUL),
-  falando: uma(VERMELHO),
+  dormindo: { aneis: GELO, pontos: BRANCO, nucleo: BRANCO },   // aguardando
+  ouvindo: uma(BRANCO_VERDE),
+  pensando: uma(BRANCO_AZUL),
+  falando: uma(BRANCO_VERMELHO),
 };
 // agitação base, velocidade de rotação e "respiração" de cada estado
 const PERFIL = {
@@ -100,8 +104,8 @@ export function criarOrbe(canvas) {
         p *= 1.0 + desloc;
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        gl_PointSize = (1.6 + semente * 1.8 + uNivel * 3.0) * uEscala * (3.6 / -mv.z);
-        vBrilho = 0.45 + n * 0.55 + uNivel * 0.6;
+        gl_PointSize = (1.9 + semente * 1.8 + uNivel * 3.0) * uEscala * (3.6 / -mv.z);
+        vBrilho = 0.6 + n * 0.5 + uNivel * 0.6;
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uCor;
@@ -135,7 +139,7 @@ export function criarOrbe(canvas) {
       void main() {
         float f = pow(1.0 - max(dot(vN, vV), 0.0), 2.4);
         float centro = pow(max(dot(vN, vV), 0.0), 6.0) * (0.10 + uNivel * 0.5);
-        gl_FragColor = vec4(uCorN, f * 0.55 + centro);
+        gl_FragColor = vec4(uCorN, f * 0.7 + centro);
       }`,
   });
   const nucleo = new THREE.Mesh(new THREE.SphereGeometry(0.62, 48, 48), matNucleo);
@@ -162,10 +166,10 @@ export function criarOrbe(canvas) {
     aneis.push(linhas);
   }
   const T = Math.PI * 2;
-  anel(1.55, [[0, T * 0.22], [T * 0.3, T * 0.55], [T * 0.62, T * 0.9]], 1.25, 0.25, 0.55);
-  anel(1.72, [[0, T * 0.08], [T * 0.25, T * 0.33], [T * 0.5, T * 0.58], [T * 0.75, T * 0.83]], 1.1, -0.4, 0.45);
-  anel(1.9, [[0, T]], 1.35, 0.05, 0.18);
-  anel(1.35, [[T * 0.1, T * 0.4], [T * 0.6, T * 0.85]], -0.4, 0.6, 0.3);
+  anel(1.55, [[0, T * 0.22], [T * 0.3, T * 0.55], [T * 0.62, T * 0.9]], 1.25, 0.25, 0.8);
+  anel(1.72, [[0, T * 0.08], [T * 0.25, T * 0.33], [T * 0.5, T * 0.58], [T * 0.75, T * 0.83]], 1.1, -0.4, 0.65);
+  anel(1.9, [[0, T]], 1.35, 0.05, 0.3);
+  anel(1.35, [[T * 0.1, T * 0.4], [T * 0.6, T * 0.85]], -0.4, 0.6, 0.45);
 
   // ---------- estado e animação ----------
   let estado = "iniciando";
@@ -184,9 +188,9 @@ export function criarOrbe(canvas) {
     camera.aspect = w / h;
     // afasta a câmera para que os anéis (raio ~2) sempre caibam na menor dimensão
     const meiaFov = THREE.MathUtils.degToRad(camera.fov / 2);
-    const raio = 2.15;
+    const raio = 2.0;   // margem pequena: o orbe ocupa mais da área
     const distV = raio / Math.tan(meiaFov);
-    const distH = raio / (Math.tan(meiaFov) * camera.aspect);
+    const distH = (raio * 1.15) / (Math.tan(meiaFov) * camera.aspect);   // folga dos lados: os anéis passam perto da câmera
     camera.position.z = Math.max(distV, distH);
     camera.updateProjectionMatrix();
   }

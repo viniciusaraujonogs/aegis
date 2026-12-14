@@ -344,7 +344,7 @@ function editorRotina(r, rotinas) {
 // ------------------------------------------------------------------ tela: modos (v3.4)
 const AVISOS_MODO = {
   normais: ["Normais", "O AEGIS fala como sempre."],
-  discretos: ["Discretos", "Sem “Sim, senhor?” ao acordar (só o bipe); lembretes agendados aparecem só na tela."],
+  discretos: ["Discretos", "Sem “Sim, senhor?” ao acordar (o orbe fica verde); lembretes agendados aparecem só na tela."],
   silenciosos: ["Silenciosos", "Como discretos, e as tarefas agendadas são puladas. Ao sair, ele conta quais pulou."],
 };
 const ICONES_MODO = { briefcase: "Pasta", book: "Livro", target: "Alvo", "device-gamepad-2": "Controle",

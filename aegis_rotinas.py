@@ -117,6 +117,8 @@ def executar_acao(a, log=print, cfg=None, parar=None, cidade=""):
         return aegis_acoes.parar_musica()
     if t == "falar":
         return a.texto
+    if t == "bloquear_tela":
+        return aegis_acoes.bloquear_tela()
     if t == "abrir_site":
         webbrowser.open(a.url)
         return "Site aberto."

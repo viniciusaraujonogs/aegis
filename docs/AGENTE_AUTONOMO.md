@@ -1,6 +1,6 @@
 ---
 projeto: AEGIS
-atualizado: 2026-12-13
+atualizado: 2026-12-14
 tags: [aegis, agente, memoria]
 ---
 
@@ -85,6 +85,25 @@ A API aceita no máximo 20 ferramentas `strict`; `ferramentas_claude()` garante 
 - **Gastos** (`agente/gastos.py`): toda resposta da API soma o custo estimado do dia.
   Orçamento mensal no Painel; 0 = sem limite.
 
+### Onde a API gasta (e onde não gasta)
+Todo gasto passa por `aegis_claude.criar_mensagem` e fica em `~/.aegis/memoria.db`, tabela
+`gastos` (dia, origem, chamadas, custo). Quem chama a API:
+
+| Origem | Onde | Observação |
+|---|---|---|
+| Conversa | `aegis_agente.py` | só quando a memória de respostas não tem a resposta |
+| Orquestrador | `agente/plano.py`, `orquestrador.py`, `verificar.py` | planejar, agir e conferir |
+| Pesquisa web | `agente/pesquisa.py` | US$ 0,01 por busca, mais a leitura |
+| Agente de computador | `aegis_computador.py` | o mais caro: manda capturas de tela a cada passo |
+
+Grátis: rotinas, modos, comandos simples, Ollama, clima (Open-Meteo), notícias (G1),
+reconhecimento de voz (Vosk/Whisper) e respostas reaproveitadas.
+
+**Correção (14/12/2026):** `tests/test_aegis.py` gravava gastos falsos no banco real (cerca de
+US$ 2 e 7 pedidos por rodada de testes). Agora os testes usam um banco temporário
+(`AEGIS_MEMORIA_DB`), um teste garante isso, e os registros falsos foram removidos, com cópia
+guardada antes da limpeza.
+
 ## Modos de contexto (etapa 5)
 - `aegis_modos.py`: `casar` (frases quase exatas; "sair do modo", "qual modo está ativo"),
   `ativar`, `sair`, `avisos`. Estado em `config/modo_ativo.json` com o que desfazer.
@@ -101,5 +120,5 @@ Medido: tarefa de 2 ferramentas = 4 chamadas, ~US$ 0,05, 16,7 s. A tabela de pre
 `agente/rastro.py`; a fatura da Anthropic é a referência.
 
 ## Próximas etapas
-5 modos de contexto ·
+~~5 modos de contexto~~ (feito) ·
 6 cartão "Entregas" no Painel · 7 evals em `tests/evals/`.

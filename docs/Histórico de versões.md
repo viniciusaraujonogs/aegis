@@ -1,6 +1,6 @@
 ---
 projeto: AEGIS
-atualizado: 2026-12-13
+atualizado: 2026-12-14
 tags: [aegis, versoes, changelog]
 ---
 
@@ -8,7 +8,7 @@ tags: [aegis, versoes, changelog]
 
 Da mais nova para a mais antiga. Voltar ao [[AEGIS - Início]].
 
-## v3.4 (em andamento, 13/12/2026): agente autônomo, etapas 1 a 4
+## v3.4 (em andamento, 13 a 14/12/2026): agente autônomo, modos, visual neon e ajustes de uso
 Documentação: [[AGENTE_AUTONOMO]]
 - **Orquestrador Plan -> Act -> Verify -> Report** (pacote `agente/`). Pedidos de vários passos
   ("pesquise e compare", "e depois", "relatório"...) viram um plano em JSON validado (objetivo,
@@ -87,6 +87,31 @@ Documentação: [[AGENTE_AUTONOMO]]
   verde, pensando tudo azul, falando tudo vermelho. Os ícones das seções do Painel ficam num
   trilho à esquerda do orbe; a seção abre à direita dele (clicar de novo no ícone fecha).
   Fade curto ao abrir, fechar e trocar de seção (desligado se o Windows pedir menos animação).
+- **Orbe em branco neon** (a pedido, 14/12/2026): as cores puras ficavam escuras demais para a
+  percepção. Agora o orbe é branco e mais claro (traços e pontos mais visíveis); cada estado só
+  puxa o branco para um tom: aguardando branco puro, ouvindo esverdeado, pensando azulado,
+  falando avermelhado. O nome do estado continua escrito abaixo do orbe.
+- **Correção:** `tests/test_aegis.py` gravava gastos falsos (US$ 2 e 7 pedidos por rodada) na
+  memória real `~/.aegis/memoria.db`, inflando o gasto do Painel e podendo estourar o orçamento.
+  Os testes agora usam um banco temporário (com teste que garante isso) e os registros falsos
+  de 13/12 foram removidos (cópia guardada antes da limpeza). 364 testes.
+- **Proporção em tela cheia** (a pedido): o orbe ocupa ~2/3 da coluna e o histórico ~1/3; com o
+  Painel aberto a coluna do orbe cresce com a tela (440 a 600 px, 30% da largura). Em telas
+  grandes os menus, o trilho, o topo, o histórico e o Painel crescem juntos (zoom 1,15 a partir de
+  1500 px e 1,3 em 1920x1080; o Painel embutido 1,12 a 1,25). O canvas do orbe não usa zoom, para
+  não borrar; só ganha área. Os anéis ganharam folga dos lados.
+- **Abrir sem terminal:** `AEGIS.pyw` (roda no pythonw do .venv, sem console; o que iria para o
+  terminal vai para `logs\aegis.log`, fora do git; avisa se o AEGIS já está aberto ou se der erro)
+  e `criar_atalhos.ps1`, que cria o atalho "AEGIS" com o ícone na área de trabalho e no Menu
+  Iniciar.
+- **Ação "Bloquear a tela (Win+L)"** nas rotinas (a pedido): chama o bloqueio do Windows
+  (`LockWorkStation`), sem desligar nem fechar nada; música e voz continuam com a tela bloqueada.
+  Ícone `lock` do Tabler v3.55.0 (SHA conferido). 365 testes.
+- **Correção:** com a janela maximizada, clicar na engrenagem tirava o AEGIS da tela cheia
+  (a engrenagem redimensionava a janela). Agora, maximizada ou já larga, a janela fica como está e
+  só o layout muda; ela só volta ao tamanho compacto se foi a engrenagem que a alargou. 366 testes.
+- **Sem bipe** (a pedido): o AEGIS não apita mais antes de ouvir (nem na confirmação por voz);
+  o orbe verde e o rótulo "Ouvindo" indicam a hora de falar.
 
 ## v3.3 (12/12/2026): escolha de microfone/saída e Monitor do PC
 Documentação: [[PAINEL_CONFIGURACAO]]

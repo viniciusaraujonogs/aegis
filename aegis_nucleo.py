@@ -51,10 +51,6 @@ import vosk
 import edge_tts
 import vlc
 
-try:
-    import winsound
-except ImportError:  # fora do Windows
-    winsound = None
 
 import aegis_agente as motor
 import aegis_acoes
@@ -284,12 +280,7 @@ class Nucleo:
     def _confirmar_por_voz(self, acao):
         """Pergunta por voz se o agente pode executar uma ação sensível. Silêncio = não."""
         self._falar_bloqueante(f"Confirma, senhor? {acao}. Diga sim ou não.")
-        self.status("ouvindo")
-        if winsound:
-            try:
-                winsound.Beep(1500, 150)
-            except Exception:
-                pass
+        self.status("ouvindo")   # sem bipe (v3.4): o orbe verde indica que está ouvindo
         self._esvaziar_fila()
         captura = dict(CAPTURA, espera_fala=8.0, max_total=6.0)
         audio = aegis_audio.coletar_fala(self._obter_bloco, self._limiar(), **captura)
@@ -469,17 +460,12 @@ class Nucleo:
     # ---------- uma conversa por voz (pode encadear respostas) ----------
     def _conversa(self, saudar=True):
         import aegis_modos
-        if saudar and aegis_modos.avisos() == "normais":  # modos discretos/silenciosos: só o bipe
+        if saudar and aegis_modos.avisos() == "normais":  # modos discretos/silenciosos: só o orbe verde
             self._falar_bloqueante("Sim, senhor?")
 
         for _ in range(MAX_ENCADEADAS):
-            self.status("ouvindo")
-            if winsound:
-                try:
-                    winsound.Beep(2000, 150)
-                except Exception:
-                    pass
-            self._esvaziar_fila()  # descarta o próprio bipe/eco
+            self.status("ouvindo")   # sem bipe (v3.4): o orbe verde indica que está ouvindo
+            self._esvaziar_fila()  # descarta o eco da própria fala
 
             audio = aegis_audio.coletar_fala(self._obter_bloco, self._limiar(), **CAPTURA)
             if audio is None:

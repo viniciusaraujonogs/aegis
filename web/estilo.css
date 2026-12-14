@@ -37,7 +37,7 @@ body {
 .lado-aegis {
   flex: 1 1 auto; min-width: 0; height: 100%;
   display: grid;
-  grid-template-rows: auto minmax(220px, 1.1fr) minmax(160px, 1fr);
+  grid-template-rows: auto minmax(260px, 2.2fr) minmax(150px, 1fr);   /* orbe maior que o histórico */
   grid-template-columns: minmax(0, 1fr);   /* nada dentro dela empurra a coluna além da largura */
   overflow: hidden;
 }
@@ -163,3 +163,13 @@ body[data-modo="mini"] .trilho { display: none; }
 .painel-embutido { opacity: 0; transition: opacity .22s ease; }
 .painel-embutido.visivel { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .painel-embutido { transition: none; } }
+
+/* ---------- escala para telas grandes (v3.4): menus e textos crescem em tela cheia ----------
+   O canvas do orbe não usa zoom (ficaria borrado): ele só ganha mais área. */
+body[data-painel="aberto"] .lado-aegis { flex-basis: clamp(440px, 30vw, 600px); width: clamp(440px, 30vw, 600px); }
+@media (min-width: 1500px) and (min-height: 820px) {
+  body:not([data-modo="mini"]) :is(.trilho, .topo, .painel, .estado, .modo-ativo) { zoom: 1.15; }
+}
+@media (min-width: 1800px) and (min-height: 960px) {
+  body:not([data-modo="mini"]) :is(.trilho, .topo, .painel, .estado, .modo-ativo) { zoom: 1.3; }
+}

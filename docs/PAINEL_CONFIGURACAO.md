@@ -1,19 +1,20 @@
 ---
 projeto: AEGIS
-versao: "3.3"
-atualizado: 2026-12-12
+versao: "3.4"
+atualizado: 2026-12-14
 status: implementado
-tags: [aegis, documentacao, v3-2, v3-3, painel, escopo]
+tags: [aegis, documentacao, v3-2, v3-3, v3-4, painel, escopo]
 ---
 
-# Painel de configuração do AEGIS (v3.2): escopo, arquitetura e uso
+# Painel de configuração do AEGIS (v3.2 → v3.4): escopo, arquitetura e uso
 
 Voltar ao [[AEGIS - Início]] · [[Histórico de versões]]
 
 ## Como usar
 
-1. Abra o AEGIS normalmente e clique na **engrenagem** no topo da janela. O Painel abre numa
-   janela própria (1100 × 720). Se você estiver usando o modo navegador, ele abre numa aba.
+1. Abra o AEGIS normalmente e clique na **engrenagem** no topo da janela. O Painel abre na
+   mesma janela, à direita do orbe (desde a v3.3). Com a janela maximizada, a engrenagem só mostra
+   ou esconde o Painel, sem mudar o tamanho. No modo navegador ele abre numa aba.
 2. Escolha a seção no menu da esquerda, altere o que quiser e clique em **Salvar** (ou Ctrl+S).
    Se algo estiver errado, o Painel diz o quê e onde (ex.: "Modo jogo · ação 5: escolha o
    programa") e nada é gravado.
@@ -34,19 +35,20 @@ código passa a **ler** esse arquivo em vez de ter valores fixos.
 
 ## 2. Escopo
 
-### Dentro (v3.2)
+### Dentro (v3.2 → v3.4)
 
 | Seção (ícone) | O que dá para fazer |
 |---|---|
 | **Início** (casa) | Estado do AEGIS, cérebro em uso, atalhos para as seções |
-| **Rotinas** (camadas) | Criar sequências de ações disparadas por frases ("modo jogo"). Ações de um **catálogo fechado**: abrir/fechar programa, tocar música, volume, pausar, falar uma frase, abrir site, esperar. Botão "testar agora" |
+| **Rotinas** (camadas) | Criar sequências de ações disparadas por frases ("hora de dormir"). Ações de um **catálogo fechado** (16): abrir/fechar programa, tocar no Spotify, tocar no YouTube (Chrome), volume do Spotify, pausar/continuar/próxima/parar música, falar uma frase, abrir site, esperar, falar o clima, falar as notícias (G1), sugestão do momento e **bloquear a tela (Win+L)** (v3.4). Janelas abertas pela rotina ficam lado a lado. Botão "Testar" (atenção: o teste do bloqueio bloqueia a tela de verdade) |
+| **Modos** (v3.4) | Perfis de ambiente: "modo foco", "modo trabalho", "modo estudo", "modo jogo". Abrem programas, ajustam volumes, podem fechar o que atrapalha (com confirmação por voz) e definem os avisos (normais, discretos ou silenciosos). "Sair do modo" desfaz. Detalhes em [[AGENTE_AUTONOMO#Modos de contexto (etapa 5)]] |
 | **Tarefas** (relógio) | Agendar uma rotina ou um aviso falado: uma vez, todo dia ou dias da semana, em um horário |
 | **Ativação** (microfone) | Adicionar/remover palavras de ativação, com validação contra o vocabulário do Vosk |
 | **Voz** (onda sonora) | Voz da fala (vozes pt-BR do edge-tts), velocidade, botão "ouvir exemplo", sensibilidade do microfone |
 | **Programas** (grade) | Ver o catálogo de programas e adicionar novos escolhendo o executável (.exe) |
 | **Áudio** (fone) — v3.3 | Escolher o **microfone** e a **saída** de som entre os dispositivos do Windows, testar o microfone (nível em 2 s), nível ao vivo do microfone em uso, tocar frase de teste na saída |
 | **Monitor** (atividade) — v3.3 | CPU, RAM e GPU ao vivo (atualiza a cada 2 s, últimos 2 minutos em gráfico), VRAM, temperatura da GPU e memória usada pelo AEGIS |
-| **Agente** (escudo) | Motor (automático/Claude/Ollama), esforço, ligar/desligar o agente de computador, limites |
+| **Agente** (escudo) | Motor (automático/Claude/Ollama), esforço, ligar/desligar o agente de computador, limites. Desde a v3.4: gasto de hoje e do mês, quanto a memória de respostas economizou e o **orçamento mensal** do Claude (0 = sem limite) |
 
 ### Fora (agora)
 
@@ -160,8 +162,10 @@ Variáveis de ambiente continuam valendo e **têm prioridade** sobre o Painel (u
 ## 7. Problemas conhecidos e próximos passos
 
 - Desde a v3.3 o Painel fica **na mesma janela** do orbe (à direita, num `iframe` da mesma origem,
-  carregado só na primeira abertura). A engrenagem mostra/oculta e a janela vai de 440×680 para
-  1340×760. Janela estreita (< 860 px) com o Painel aberto mostra só o Painel.
+  carregado só na primeira abertura). A engrenagem mostra/oculta e, com a janela pequena, ela vai de
+  496×680 para 1340×760 e volta. Maximizada ou já larga, a janela não muda de tamanho (v3.4): antes,
+  o redimensionamento tirava o AEGIS da tela cheia a cada clique. Em telas grandes a coluna do
+  orbe ocupa 30% da largura (440 a 600 px) e o Painel cresce com zoom (1,12 a 1,25). Janela estreita (< 860 px) com o Painel aberto mostra só o Painel.
 
 - A saída escolhida vale para a voz do AEGIS (e o player antigo). O **Spotify** usa a saída
   configurada dentro do próprio aplicativo do Spotify.

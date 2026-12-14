@@ -1,7 +1,7 @@
 ---
 projeto: AEGIS
 versao: "3.1"
-atualizado: 2026-12-12
+atualizado: 2026-12-14
 tags: [aegis, documentacao, v3-1]
 ---
 
@@ -73,7 +73,7 @@ Enquanto o Spotify não estiver conectado, "toca X" abre a busca do Spotify e av
 
 ## 2. Interface compacta e modo mini
 
-- **Janela normal (440 × 680):** só o orbe 3D e a lista de **comandos executados**. Cada comando
+- **Janela normal (496 × 680 desde a v3.3; 440 × 680 na v3.1):** só o orbe 3D e a lista de **comandos executados**. Cada comando
   mostra a hora, o que você disse, as ferramentas usadas (etiquetas amarelas) e a resposta.
 - **Botões no topo:** microfone (ouvir agora, também `Ctrl+Espaço`) e **modo mini**.
 - **Modo mini:** uma janela redonda de 132 px, sem borda, **sempre por cima**, no centro do topo da
@@ -110,7 +110,7 @@ Nomes estrangeiros ainda podem sair errados, mas a busca do Spotify tolera ("num
 encontra a música). Se um nome errar sempre, adicione-o a `PROMPT_VOCAB` em `aegis_nucleo.py`.
 
 **Dicas de ambiente que ajudam muito:** microfone a ~20 cm da boca; desligar o "aprimoramento de
-áudio" do Windows se cortar a voz; falar depois do bipe.
+áudio" do Windows se cortar a voz; falar depois que o orbe ficar verde.
 
 Para voltar ao modelo antigo: variável de ambiente `AEGIS_WHISPER=small`.
 
@@ -185,6 +185,8 @@ Durante a tarefa a janela do AEGIS vira o orbe mini automaticamente, para não a
   qualquer resposta com negação contam como **não**.
 - Nunca digita senhas, cartões ou documentos e não faz login por você.
 - Atalhos bloqueados: bloquear a tela (`Win+L`), gerenciador de tarefas, `Ctrl+Alt+Del`.
+  Vale para o agente de computador. Desde a v3.4 uma **rotina** pode bloquear a tela pela ação
+  fechada "Bloquear a tela (Win+L)", que chama o bloqueio do Windows e não aperta teclas.
 - Texto que aparece na tela (páginas, e-mails, pop-ups) é tratado como **dado**, nunca como ordem.
 - Limites: 25 rodadas e 5 minutos por tarefa.
 

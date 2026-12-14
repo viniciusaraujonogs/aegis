@@ -200,3 +200,7 @@ body.embutido .menu { display: none; }
 .corpo { transition: opacity .18s ease; }
 .corpo.saindo { opacity: 0; transition-duration: .12s; }
 .corpo.entrando { opacity: 0; transition: none; }
+
+/* escala para telas grandes (v3.4): o Painel embutido em tela cheia 1920x1080 fica com ~1250 px */
+@media (min-width: 1000px) and (min-height: 820px) { html { zoom: 1.12; } }
+@media (min-width: 1200px) and (min-height: 960px) { html { zoom: 1.25; } }
